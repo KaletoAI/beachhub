@@ -6,8 +6,11 @@ from typing import Any
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from beachhub_core.models import Buchung, Sperre, Storno
+from beachhub_core.models import Buchung, Feld, Sperre, Storno
 from beachhub_core.services import audit, gutschein_sperren
+
+# Spaltenlänge von `sperre.grund`.
+MAX_GRUND = 200
 
 
 class SperrenFehler(Exception):  # noqa: N818
@@ -34,6 +37,15 @@ def betroffene_buchungen(
     return list(db.scalars(q.order_by(Buchung.beginn)).all())
 
 
+def _ueberlappt(
+    db: Session, *, feld_ids: list[uuid.UUID] | None, beginn: datetime, ende: datetime
+) -> bool:
+    q = select(Sperre.id).where(Sperre.beginn < ende, Sperre.ende > beginn)
+    if feld_ids is not None:
+        q = q.where(or_(Sperre.feld_id.in_(feld_ids), Sperre.feld_id.is_(None)))
+    return db.scalars(q.limit(1)).first() is not None
+
+
 def lege_an(
     db: Session,
     *,
@@ -47,15 +59,13 @@ def lege_an(
 ) -> list[Sperre]:
     """Legt die Sperre an und storniert die zu stornierenden betroffenen Buchungen kostenfrei.
     `stornos` sammelt die dabei erzeugten Stornos für Mail und Belege nach dem Commit."""
+    if feld_ids is not None and not feld_ids:
+        raise SperrenFehler("feld_fehlt")
     if ende <= beginn:
         raise SperrenFehler("zeitraum_ungueltig")
-    # Check for overlapping Sperren before writing anything
-    overlap_query = select(Sperre).where(Sperre.beginn < ende, Sperre.ende > beginn)
-    if feld_ids is not None:
-        overlap_query = overlap_query.where(
-            or_(Sperre.feld_id.in_(feld_ids), Sperre.feld_id.is_(None))
-        )
-    if db.scalars(overlap_query).first() is not None:
+    if len(grund) > MAX_GRUND:
+        raise SperrenFehler("grund_zu_lang")
+    if _ueberlappt(db, feld_ids=feld_ids, beginn=beginn, ende=ende):
         raise SperrenFehler("ueberlappt")
     betroffen = betroffene_buchungen(db, feld_ids=feld_ids, beginn=beginn, ende=ende)
     for b in betroffen:
@@ -64,6 +74,18 @@ def lege_an(
     sperrkontext = gutschein_sperren.bereite_buchungen_vor(
         db, (b.id for b in betroffen if entscheidungen[b.id] == "stornieren")
     )
+    # Reihenfolge Kunde → Feld wie beim Buchen. Unter der Feldsperre erneut prüfen: Was seit der
+    # ersten Prüfung gebucht oder gesperrt wurde, braucht einen neuen Durchlauf – sonst stünden
+    # Buchung und Sperre nebeneinander, ohne dass der Betreiber entschieden hätte.
+    felder = select(Feld.id).order_by(Feld.id).with_for_update()
+    db.scalars(felder if feld_ids is None else felder.where(Feld.id.in_(feld_ids))).all()
+    if _ueberlappt(db, feld_ids=feld_ids, beginn=beginn, ende=ende):
+        raise SperrenFehler("ueberlappt")
+    jetzt_betroffen = betroffene_buchungen(db, feld_ids=feld_ids, beginn=beginn, ende=ende)
+    if {b.id for b in jetzt_betroffen} != {b.id for b in betroffen}:
+        raise gutschein_sperren.GutscheinVorbereitungWiederholen(
+            "Die Belegung hat sich gerade geändert. Bitte erneut ausführen."
+        )
     ergebnis: list[Sperre] = []
     fids: list[uuid.UUID | None] = list(feld_ids) if feld_ids is not None else [None]
     for fid in fids:

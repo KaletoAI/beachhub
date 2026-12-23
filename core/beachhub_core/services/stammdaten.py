@@ -3,6 +3,7 @@ from datetime import date, time
 from decimal import Decimal
 from typing import Any, TypeVar
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from beachhub_core.models import Ausnahmetag, Betriebszeit, Feld, FeldRaster, Tarif
@@ -99,6 +100,26 @@ def feld_aendern(
     return _aendern(db, "feld", feld, admin_user_id, **felder)
 
 
+def _pruefe_fenster(fenster: list[tuple[str, str]]) -> None:
+    """Ein unlesbares oder überlappendes Fenster ließe Wochenplan und Buchungen abstürzen."""
+    minuten = []
+    for von, bis in fenster:
+        try:
+            a, b = time.fromisoformat(von), time.fromisoformat(bis)
+        except ValueError as e:
+            raise StammdatenFehler("Zeitfenster bitte als HH:MM-HH:MM angeben") from e
+        if len(von) != 5 or len(bis) != 5:
+            raise StammdatenFehler("Zeitfenster bitte als HH:MM-HH:MM angeben")
+        beginn = a.hour * 60 + a.minute
+        ende = b.hour * 60 + b.minute or 24 * 60
+        if ende <= beginn:
+            raise StammdatenFehler("Ein Zeitfenster muss nach seinem Beginn enden")
+        minuten.append((beginn, ende))
+    minuten.sort()
+    if any(vor[1] > nach[0] for vor, nach in zip(minuten, minuten[1:], strict=False)):
+        raise StammdatenFehler("Zeitfenster dürfen sich nicht überschneiden")
+
+
 def raster_setzen(
     db: Session,
     feld: Feld,
@@ -111,10 +132,14 @@ def raster_setzen(
 ) -> FeldRaster:
     if wochentag is not None and not 0 <= wochentag <= 6:
         raise StammdatenFehler("Wochentag ungültig")
+    if modus not in ("dauer", "fenster"):
+        raise StammdatenFehler("Art des Rasters ungültig")
     if modus == "dauer" and (not slot_minuten or slot_minuten <= 0):
         raise StammdatenFehler("Slot-Dauer in Minuten fehlt")
     if modus == "fenster" and not fenster:
         raise StammdatenFehler("Mindestens ein Zeitfenster angeben")
+    if modus == "fenster":
+        _pruefe_fenster(fenster)
     for r in list(feld.raster):
         if r.wochentag == wochentag:
             _loeschen(db, "feld_raster", r, admin_user_id)
@@ -143,6 +168,21 @@ def betriebszeit_anlegen(
     gueltig_bis: date | None,
 ) -> Betriebszeit:
     _pruefe_zeiten(oeffnet, schliesst)
+    if gueltig_von and gueltig_bis and gueltig_bis < gueltig_von:
+        raise StammdatenFehler("„Gültig bis“ liegt vor „Gültig von“")
+    # Eine Saisonzeit darf die Grundzeit überlagern (`slots_db.BETRIEBSZEIT_VORRANG`). Zwei Zeiten
+    # mit demselben Gültigkeitszeitraum wären dagegen nicht zu unterscheiden.
+    if db.scalar(
+        select(Betriebszeit.id).where(
+            Betriebszeit.wochentag == wochentag,
+            Betriebszeit.gueltig_von.is_not_distinct_from(gueltig_von),
+            Betriebszeit.gueltig_bis.is_not_distinct_from(gueltig_bis),
+        )
+    ):
+        raise StammdatenFehler(
+            "Für diesen Wochentag und Zeitraum gibt es schon eine Betriebszeit – "
+            "bitte zuerst die alte löschen"
+        )
     return _anlegen(
         db,
         "betriebszeit",

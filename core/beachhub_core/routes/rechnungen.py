@@ -104,6 +104,7 @@ def detail(
         rechnungen.pruefe_allgemeinen_rechnungsvorgang(r, "anzeige")
     except RechnungsFehler:
         gutscheinbeleg = True
+    online, guthaben = rechnungen.zahlungsaufteilung(db, r)
     return render(
         request,
         "rechnungen/detail.html",
@@ -112,8 +113,8 @@ def detail(
         r=r,
         steuer=rechnungen.steuer_je_satz(r),
         offen=rechnungen.offener_betrag(db, r),
-        guthaben=(guthaben := rechnungen.verrechnetes_guthaben(db, r)),
-        online=rechnungen.verrechnet(db, r) - guthaben,
+        guthaben=guthaben,
+        online=online,
         korrekturen=db.scalars(
             select(Rechnung)
             .where(Rechnung.korrigiert_rechnung_id == r.id)

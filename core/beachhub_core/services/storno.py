@@ -246,6 +246,11 @@ def storniere(
         raise StornoFehler("zu_spaet")
     if buchung.ende <= jetzt:
         raise StornoFehler("zu_spaet")
+    # Eine Reservierung ist nie bezahlt worden; ihr Storno kostet nichts – gleich, ob Kunde,
+    # Betreiber, Sperre oder Daueranlage sie beendet.
+    war_reserviert = buchung.status == Buchung.RESERVIERT
+    if war_reserviert:
+        kostenfrei = True
     freie_absage = False
     if kostenfrei is None:
         frist = timedelta(hours=konfiguration.hole(db, "storno_frist_stunden"))
@@ -302,6 +307,12 @@ def storniere(
             grund=f"Storno: {grund}" if grund else "Storno",
             quelle=quelle,
             admin_user_id=admin_user_id,
+        )
+    if war_reserviert:
+        # Beim Reservieren verrechnetes Guthaben zurückgeben. Mit Gutschein hat das bereits
+        # `gutschreiben` erledigt; die Rückbuchung zählt frühere mit und bucht nichts doppelt.
+        guthaben._buche_reservierung_zurueck(
+            db, buchung, quelle=quelle, sperrkontext=sperrkontext, admin_user_id=admin_user_id
         )
     return s
 

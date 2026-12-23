@@ -443,6 +443,32 @@ def gruppiert(
     ]
 
 
+# Kleinster und größter sinnvoller Wert. Außerhalb liefen Buchungen ins Leere: ein Zahlencode mit
+# null Stellen, sofort abgelaufene Zahlungsfristen oder ein Fenster jenseits des Kalenders.
+GRENZEN: dict[str, tuple[int, int]] = {
+    "fenster_tage": (1, 730),
+    "mindestvorlauf_minuten": (0, 60 * 24 * 30),
+    "storno_frist_stunden": (0, 24 * 365),
+    "abo_freie_absagen": (0, 1000),
+    "zahlungsfrist_minuten": (1, 60 * 24 * 7),
+    "saison_zahlungsziel_tage": (0, 365),
+    "rechnung_zahlungsziel_tage": (0, 365),
+    "mitglied_erinnerung_tage": (0, 365),
+    "heiz_vorlauf_minuten": (0, 24 * 60),
+    "licht_vorlauf_minuten": (0, 24 * 60),
+    "licht_nachlauf_minuten": (0, 24 * 60),
+    "zutritt_vorlauf_minuten": (0, 24 * 60),
+    "praesenz_alarm_minuten": (0, 24 * 60),
+    "spiel_temperatur": (0, 35),
+    "grund_temperatur": (0, 35),
+    "antwort_hinweis_sekunden": (1, 24 * 3600),
+    "pin_laenge": (4, 10),
+    "gutschein_minuten": (1, 24 * 60),
+    "gutschein_gueltig_tage": (1, 36500),
+    "freicode_gueltig_tage": (1, 36500),
+}
+
+
 def _parse(typ: type, roh: str) -> Any:
     if typ is bool:
         wert = roh.strip().lower()
@@ -481,13 +507,14 @@ def setze(db: Session, schluessel: str, wert: Any, admin_user_id: uuid.UUID | No
     geparst = _parse(typ, str(wert))
     if schluessel == "abo_freie_absagen" and geparst < 0:
         raise ValueError("Kostenfreie Absagen dürfen nicht negativ sein")
+    if schluessel in GRENZEN:
+        unten, oben = GRENZEN[schluessel]
+        if not unten <= geparst <= oben:
+            raise ValueError(f"Bitte einen Wert von {unten} bis {oben} angeben")
     if schluessel == "event_ust_satz" and not Decimal("0") <= geparst < Decimal("100"):
         raise ValueError("Steuersatz ungültig")
     if schluessel in AUSWAHL and geparst not in AUSWAHL[schluessel]:
         raise ValueError("Bitte einen der vorgesehenen Werte wählen")
-    if schluessel in ("gutschein_minuten", "gutschein_gueltig_tage", "freicode_gueltig_tage"):
-        if geparst < 1:
-            raise ValueError("Bitte eine ganze Zahl ab 1 angeben")
     if schluessel in ("gutschein_preis_mitglied", "gutschein_preis_nichtmitglied"):
         if geparst < 0:
             raise ValueError("Gutscheinpreise dürfen nicht negativ sein")

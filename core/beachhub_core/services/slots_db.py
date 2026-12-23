@@ -24,12 +24,23 @@ def raster_konfig(feld: Feld) -> list[sl.RasterKonfig]:
     ]
 
 
+# Passen mehrere Betriebszeiten auf einen Tag, gilt die erste: eine befristete (Saison) vor der
+# unbefristeten, die später beginnende vor der früheren. Dieselbe Reihenfolge bekommt das Portal.
+BETRIEBSZEIT_VORRANG = (
+    Betriebszeit.gueltig_von.desc().nulls_last(),
+    Betriebszeit.gueltig_bis.asc().nulls_last(),
+    Betriebszeit.id,
+)
+
+
 def betriebszeiten_fuer(db: Session, datum: date) -> list[sl.Betriebszeit]:
     zeilen = db.scalars(
-        select(Betriebszeit).where(
+        select(Betriebszeit)
+        .where(
             or_(Betriebszeit.gueltig_von.is_(None), Betriebszeit.gueltig_von <= datum),
             or_(Betriebszeit.gueltig_bis.is_(None), Betriebszeit.gueltig_bis >= datum),
         )
+        .order_by(*BETRIEBSZEIT_VORRANG)
     ).all()
     return [sl.Betriebszeit(z.wochentag, z.oeffnet, z.schliesst) for z in zeilen]
 
