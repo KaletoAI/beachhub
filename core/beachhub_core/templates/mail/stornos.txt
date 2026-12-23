@@ -2,7 +2,7 @@ Hallo {{ kunde.name }},
 
 folgende Buchungen wurden storniert:
 {% for s in stornos %}
-- Feld {{ s.buchung.feld.name }}, {{ s.buchung.beginn|lokal }} bis {{ s.buchung.ende|uhrzeit }} Uhr{% if not s.kostenfrei %} (bleibt berechnet){% endif %}
+- {{ s.buchung.feld.bezeichnung }}, {{ s.buchung.beginn|lokal }} bis {{ s.buchung.ende|uhrzeit }} Uhr{% if not s.kostenfrei %} (bleibt berechnet){% endif %}
 {%- endfor %}
 
 {% if stornos|selectattr("kostenfrei")|list|length == stornos|length -%}

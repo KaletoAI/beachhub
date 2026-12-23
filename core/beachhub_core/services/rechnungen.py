@@ -15,6 +15,7 @@ from beachhub_core import clock
 from beachhub_core.models import (
     Buchung,
     Dauerbuchung,
+    GuthabenBuchung,
     Kunde,
     Nummernkreis,
     Rechnung,
@@ -136,6 +137,26 @@ def verrechnetes_guthaben(db: Session, r: Rechnung) -> Decimal:
         )
     )
     return Decimal(str(summe)).quantize(CENT)
+
+
+def zahlungsaufteilung(db: Session, r: Rechnung) -> tuple[Decimal, Decimal]:
+    """(online bezahlt, aus Guthaben) für Mail, PDF und Verwaltung.
+
+    Eine Online-Buchung verrechnet Guthaben schon beim Reservieren, also vor der Rechnung: Der
+    Betrag steht dann nur als Guthabenbuchung an der Buchung, nicht als Zahlung. Reine Anzeige –
+    Erstattungen rechnen weiter mit `verrechnet`."""
+    aus_zahlungen = verrechnetes_guthaben(db, r)
+    online = verrechnet(db, r) - aus_zahlungen
+    buchung_ids = [p.buchung_id for p in r.positionen if p.buchung_id is not None]
+    beim_reservieren = NULL
+    if buchung_ids and r.art != "storno":
+        summe = db.scalar(
+            select(func.coalesce(func.sum(GuthabenBuchung.betrag), 0)).where(
+                GuthabenBuchung.art == "verrechnung", GuthabenBuchung.bezug_id.in_(buchung_ids)
+            )
+        )
+        beim_reservieren = -Decimal(str(summe)).quantize(CENT)
+    return online, aus_zahlungen + beim_reservieren
 
 
 def korrektursumme(db: Session, r: Rechnung) -> Decimal:
@@ -343,7 +364,7 @@ def _snapshot(k: Kunde) -> dict[str, str]:
 
 def _positionstext(b: Buchung, zusatz: str = "") -> str:
     lb, le = lokal(b.beginn), lokal(b.ende)
-    return f"Feld {b.feld.name}, {lb:%d.%m.%Y} {lb:%H:%M}–{le:%H:%M} Uhr{zusatz}"
+    return f"{b.feld.bezeichnung}, {lb:%d.%m.%Y} {lb:%H:%M}–{le:%H:%M} Uhr{zusatz}"
 
 
 def _neue_rechnung(

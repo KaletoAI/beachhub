@@ -7,6 +7,7 @@ reicht sie als Anfrage `zahlung_eingegangen` weiter; den Eingang stellt das Haup
 import logging
 
 from pydantic import ValidationError
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from beachhub_portal import uhr
@@ -14,8 +15,15 @@ from beachhub_portal.models import Anfrage, WebhookEingang
 from beachhub_portal.services import anfragen
 
 MAX_BYTES = 64 * 1024
+# So viele Rückmeldungen dürfen unbeantwortet liegen. Der Betrieb kennt höchstens Dutzende; mehr
+# heißt, dass das Hauptsystem steht oder jemand die offene Adresse flutet.
+MAX_OFFEN = 1000
 
 logger = logging.getLogger(__name__)
+
+
+class BriefkastenVoll(Exception):  # noqa: N818
+    pass
 
 
 def nimm_an(
@@ -29,6 +37,14 @@ def nimm_an(
     Anbieters enthalten können). Der Aufrufer antwortet trotzdem mit 200, wie bei jeder anderen
     Rückmeldung: Das Portal prüft/kürzt nichts, es verwirft nur, was es nicht weiterreichen kann.
     """
+    offen = db.scalar(
+        select(func.count(Anfrage.id)).where(
+            Anfrage.typ == "zahlung_eingegangen", Anfrage.status != Anfrage.BEANTWORTET
+        )
+    )
+    if (offen or 0) >= MAX_OFFEN:
+        logger.error("Briefkasten voll: %s Zahlungsrückmeldungen warten", offen)
+        raise BriefkastenVoll
     try:
         a: Anfrage | None = anfragen.stelle(
             db,

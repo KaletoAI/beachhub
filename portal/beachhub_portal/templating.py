@@ -70,12 +70,12 @@ def render(
         except BadSignature:
             flash = None
     csrf_token = getattr(request.state, "csrf", "")
-    neues_vor_csrf: str | None = None
+    vor_csrf: str | None = None
     if not csrf_token:
         # Keine Sitzung: Double-Submit-Vor-Session-Cookie für anonyme Formulare (Ruling
-        # Fix-Runde 1, Item 2) – dieselbe Funktion liest ein vorhandenes Cookie oder liefert
-        # einen neuen Rohwert, der unten als Set-Cookie mitgeschickt wird.
-        csrf_token, neues_vor_csrf = auth.vor_csrf_token(request)
+        # Fix-Runde 1, Item 2) – dieselbe Funktion liest ein vorhandenes Cookie oder erzeugt ein
+        # neues; unten geht es mit frischer Laufzeit als Set-Cookie mit.
+        csrf_token, vor_csrf = auth.vor_csrf_token(request)
     resp = templates.TemplateResponse(
         request,
         name,
@@ -84,14 +84,17 @@ def render(
             "csrf_token": csrf_token,
             "flash": flash,
             "betreiber": settings.betreiber_name,
+            "betreiber_email": settings.betreiber_email,
+            "impressum_url": settings.impressum_url,
+            "datenschutz_url": settings.datenschutz_url,
             **ctx,
         },
         status_code=status_code,
     )
     if roh:
         resp.delete_cookie(FLASH_COOKIE, path="/")
-    if neues_vor_csrf is not None:
-        auth.setze_vor_csrf_cookie(resp, neues_vor_csrf)
+    if vor_csrf is not None:
+        auth.setze_vor_csrf_cookie(resp, vor_csrf)
     return resp
 
 

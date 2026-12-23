@@ -8,7 +8,7 @@ from beachhub_shared.zeit import BERLIN, kombiniere
 from fastapi import APIRouter, Depends, Form, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import DataError, IntegrityError
 from sqlalchemy.orm import Session
 
 from beachhub_core import auth, clock
@@ -34,7 +34,6 @@ from beachhub_core.services import (
     konfiguration,
     kundengruppen,
     pin,
-    rechnung_pdf,
     rechnungen,
     slots_db,
     sperren,
@@ -69,6 +68,8 @@ GRUND = {
     "sperre": "Termin kollidiert mit einer Sperre",
     "keine_termine": "Keine Termine im Zeitraum",
     "zeitraum_ungueltig": "Zeitraum ungültig",
+    "feld_fehlt": "Bitte mindestens ein Feld oder „Alle Felder“ auswählen",
+    "grund_zu_lang": "Der Grund darf höchstens 200 Zeichen lang sein",
     "ueberlappt": "Überlappt mit einer bestehenden Sperre",
     "bereits_berechnet": "Buchung wurde bereits berechnet",
     "bereits_korrigiert": "Rechnungsposition wurde bereits korrigiert",
@@ -89,6 +90,7 @@ FORM_FEHLER = (
     ValueError,
     KeyError,
     IntegrityError,
+    DataError,
     gutschein_sperren.GutscheinVorbereitungWiederholen,
 )
 
@@ -131,7 +133,7 @@ def _kunden_liste(db: Session) -> list[Kunde]:
 
 def _satz(db: Session, roh: str) -> Decimal:
     """Steuersatz aus dem Buchungsformular; leer heißt Vorgabe für Betreiberbuchungen."""
-    satz = t_betrag(roh)
+    satz = t_betrag(roh, "Steuersatz")
     if satz is None:
         satz = Decimal(konfiguration.hole(db, "event_ust_satz"))
     if not satz.is_finite() or not Decimal("0") <= satz < Decimal("100"):
@@ -167,7 +169,10 @@ def woche(
     if not auswahl:
         auswahl = felder[:STANDARD_FELDER]
     heute = clock.today(db)
-    montag = t_datum(woche) or heute
+    try:
+        montag = t_datum(woche) or heute
+    except ValueError:
+        montag = heute
     montag -= timedelta(days=montag.weekday())
     return render(
         request,
@@ -180,6 +185,9 @@ def woche(
         montag=montag,
         vorher=montag - timedelta(days=7),
         nachher=montag + timedelta(days=7),
+        sonntag=montag + timedelta(days=6),
+        heute=heute,
+        jetzt=clock.now(db),
         iso_lokal=_iso_lokal,
     )
 
@@ -268,14 +276,9 @@ def buchung_anlegen(
         )
     benachrichtigung.buchung_bestaetigt(db, b)
     if r is not None:
-        try:
-            rechnung_pdf.erzeuge(db, r)
-            db.commit()
-        except RechnungsFehler:
-            logger.exception("PDF-Erzeugung für Rechnung %s fehlgeschlagen", r.nummer)
-            db.rollback()
-        else:
-            benachrichtigung.rechnung(db, r)
+        # Isoliert Fehler (volle Platte, SMTP) und alarmiert den Betreiber: Die Buchung steht
+        # bereits, eine Fehlerseite würde nur zum zweiten Versuch verleiten.
+        benachrichtigung.belege_versenden(db, [r.id])
     return mit_flash(
         RedirectResponse(_woche_url(db, b.feld_id, b.beginn), status_code=303), "Buchung angelegt"
     )
@@ -283,7 +286,11 @@ def buchung_anlegen(
 
 def _buchung_ctx(db: Session, b: Buchung) -> dict[str, Any]:
     position = db.get(RechnungPosition, b.rechnung_position_id) if b.rechnung_position_id else None
+    frist_ende = b.beginn - timedelta(hours=konfiguration.hole(db, "storno_frist_stunden"))
     return {
+        "frist_ende": frist_ende,
+        "reserviert": b.status == Buchung.RESERVIERT,
+        "auto_kostenfrei": b.status == Buchung.RESERVIERT or clock.now(db) <= frist_ende,
         "b": b,
         "pin": pin.entschluessele(b.pin_verschluesselt) if b.pin_verschluesselt else None,
         "position": position,
@@ -483,16 +490,21 @@ def sperre_loeschen(
     db: Session = Depends(get_db),
 ) -> RedirectResponse:
     s = db.get(Sperre, sperre_id)
+    ziel = "/admin/belegung"
     if s is not None:
+        # In der Woche bleiben, in der die Sperre stand.
+        feld_id = s.feld_id or db.scalars(select(Feld.id).order_by(Feld.reihenfolge)).first()
+        if feld_id is not None:
+            ziel = _woche_url(db, feld_id, s.beginn)
         try:
             sperren.loesche(db, s, admin_user_id=admin.id)
             db.commit()
         except FORM_FEHLER as e:
             db.rollback()
             return mit_flash(
-                RedirectResponse("/admin/belegung", status_code=303), fehlertext(e, GRUND), "fehler"
+                RedirectResponse(ziel, status_code=303), fehlertext(e, GRUND), "fehler"
             )
-    return mit_flash(RedirectResponse("/admin/belegung", status_code=303), "Sperre gelöscht")
+    return mit_flash(RedirectResponse(ziel, status_code=303), "Sperre gelöscht")
 
 
 # ---- Dauerbuchungen ----

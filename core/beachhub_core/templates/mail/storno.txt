@@ -1,7 +1,7 @@
 Hallo {{ b.kunde.name }},
 
 Ihre Buchung wurde storniert:
-Feld {{ b.feld.name }}, {{ b.beginn|lokal }} bis {{ b.ende|uhrzeit }} Uhr
+{{ b.feld.bezeichnung }}, {{ b.beginn|lokal }} bis {{ b.ende|uhrzeit }} Uhr
 
 {% if s.kostenfrei -%}
 Die Stornierung ist für Sie kostenfrei.{% if s.freie_absage %} Das war eine der kostenfreien Absagen in Ihrem Abo; es bleiben {{ rest }}.{% endif %}

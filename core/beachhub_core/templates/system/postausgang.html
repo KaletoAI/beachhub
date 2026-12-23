@@ -22,7 +22,7 @@
 <div class="karte">
   <h2>Mails</h2>
   {% if mails %}
-  <table>
+  <div class="tabelle"><table>
     <tr><th>Zeit</th><th>An</th><th>Betreff</th><th>Anhänge</th><th>Status</th><th></th></tr>
     {% for e in mails %}<tr>
       <td>{{ e.zeitpunkt|lokal }}</td>
@@ -32,9 +32,9 @@
       <td><span class="badge{% if e.status == 'gesendet' %} ja{% endif %}">{{ e.statustext }}</span></td>
       <td><a class="aktion" href="/admin/system/postausgang/{{ e.id }}">anzeigen</a></td>
     </tr>{% endfor %}
-  </table>
+  </table></div>
   {% if admin.rolle == "admin" %}
-  <form method="post" action="/admin/system/postausgang/leeren">
+  <form method="post" action="/admin/system/postausgang/leeren" data-bestaetigen="Alle Mails im Postausgang löschen?">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <button class="gefahr">Postausgang leeren</button>
   </form>

@@ -4,8 +4,11 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import Depends, FastAPI
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy.exc import DataError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
@@ -30,6 +33,10 @@ logger = logging.getLogger(__name__)
 pruefe_produktionsstart(settings)
 if settings.secret_key == INSECURE_SECRET:
     logger.warning("PORTAL_SECRET_KEY ist der Standardwert – nur für Entwicklung.")
+
+
+if settings.app_env == "production" and not (settings.impressum_url and settings.datenschutz_url):
+    logger.warning("PORTAL_IMPRESSUM_URL oder PORTAL_DATENSCHUTZ_URL fehlt (Pflichtangaben).")
 
 
 @asynccontextmanager
@@ -121,10 +128,54 @@ app.include_router(zahlung.test_router)
 @app.exception_handler(StarletteHTTPException)
 async def http_fehler(request: Request, exc: StarletteHTTPException) -> Response:
     if exc.status_code == 303 and exc.headers and "Location" in exc.headers:
-        return RedirectResponse(exc.headers["Location"], status_code=303)
+        weiter = RedirectResponse(exc.headers["Location"], status_code=303)
+        if request.method == "GET" and exc.headers["Location"] == "/anmelden":
+            auth.merke_ziel(weiter, request)
+        return weiter
     if request.url.path.startswith("/core/"):
         return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
     # Eigene Texte (etwa „Link abgelaufen“) zeigen; Starlettes englische Standardtexte nicht.
     standard = exc.detail in (None, "", "Not Found", "Method Not Allowed")
     text = "Seite nicht gefunden." if standard else str(exc.detail)
-    return render(request, "fehler.html", status_code=exc.status_code, text=text)
+    return _fehlerseite(request, exc.status_code, text)
+
+
+def _fehlerseite(request: Request, status_code: int, text: str) -> Response:
+    # Ohne Datenbankzugriff: Das Cookie genügt, um das richtige Menü zu zeigen.
+    return render(
+        request,
+        "fehler.html",
+        status_code=status_code,
+        text=text,
+        angemeldet=auth.COOKIE in request.cookies,
+    )
+
+
+@app.exception_handler(RequestValidationError)
+async def eingabefehler(request: Request, exc: RequestValidationError) -> Response:
+    if request.url.path.startswith("/core/"):
+        return await request_validation_exception_handler(request, exc)
+    return _fehlerseite(
+        request, 422, "Eine Angabe fehlt oder ist ungültig. Bitte geh zurück und prüfe sie."
+    )
+
+
+@app.exception_handler(DataError)
+async def datenfehler(request: Request, exc: DataError) -> Response:
+    """Werte, die PostgreSQL nicht speichern kann (etwa NUL-Zeichen), sind Eingabefehler."""
+    logger.warning("Ungültige Eingabe auf %s", request.url.path)
+    if request.url.path.startswith("/core/"):
+        return JSONResponse({"detail": "Ungültige Daten"}, status_code=400)
+    return _fehlerseite(request, 400, "Eine Eingabe enthält ungültige Zeichen.")
+
+
+@app.exception_handler(Exception)
+async def serverfehler(request: Request, exc: Exception) -> Response:
+    """Starlette protokolliert die Ausnahme selbst; hier nur eine lesbare Seite."""
+    if request.url.path.startswith("/core/"):
+        return JSONResponse({"detail": "Interner Fehler"}, status_code=500)
+    return _fehlerseite(
+        request,
+        500,
+        "Da ist bei uns etwas schiefgegangen. Bitte versuche es in ein paar Minuten noch einmal.",
+    )

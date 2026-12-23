@@ -1,9 +1,53 @@
 {% extends "base.html" %}{% block title %}Übersicht{% endblock %}
 {% block content %}
 <h1>Übersicht</h1>
+<p class="untertitel">{{ wochentag }}, {{ heute|datum }}</p>
 <div class="kacheln">
-  <a class="kachel" href="/admin/belegung"><span class="zahl">{{ heute }}</span>Buchungen heute</a>
-  <a class="kachel" href="/admin/system/stornos"><span class="zahl">{{ stornos_offen }}</span>Kostenpflichtige Stornos</a>
-  <a class="kachel" href="/admin/rechnungen?status=offen"><span class="zahl">{{ rechnungen_offen }}</span>Rechnungen offen</a>
+  <a class="kachel" href="/admin/belegung"><span class="zahl">{{ buchungen|length }}</span>Buchungen heute</a>
+  <a class="kachel" href="/admin/rechnungen?status=offen"><span class="zahl">{{ rechnungen_offen }}</span>Rechnungen offen<span class="zusatz">zusammen {{ summe_offen|euro }}</span></a>
+  <a class="kachel" href="/admin/system/stornos"><span class="zahl">{{ stornos }}</span>Kostenpflichtige Stornos<span class="zusatz">letzte {{ stornos_tage }} Tage</span></a>
+</div>
+<div class="spalten">
+<section class="karte">
+  <h2>Heute in der Halle</h2>
+  {% if buchungen %}
+  <div class="tabelle"><table>
+    <thead><tr><th>Zeit</th><th>Feld</th><th>Kunde</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+    {% for b in buchungen %}<tr>
+      <td>{{ b.beginn|uhrzeit }} – {{ b.ende|uhrzeit }}{% if b.beginn <= jetzt < b.ende %} <span class="badge ja">läuft</span>{% endif %}</td>
+      <td>{{ b.feld.name }}</td>
+      <td>{{ b.kunde.name }}</td>
+      <td>{{ b.status|marke }}</td>
+      <td class="rechts"><a class="aktion" href="/admin/belegung/buchung/{{ b.id }}">öffnen</a></td>
+    </tr>{% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  <p class="leer">Heute ist nichts gebucht.</p>
+  {% endif %}
+</section>
+<div>
+<section class="karte">
+  <h2>Zu erledigen</h2>
+  {% if aufgaben %}
+  <ul class="aufgaben">
+    {% for a in aufgaben %}<li{% if a.dringend %} class="dringend"{% endif %}><a href="{{ a.pfad }}"><span class="anzahl">{{ a.anzahl }}</span>{{ a.text }}</a></li>{% endfor %}
+  </ul>
+  {% else %}
+  <p class="leer">Alles erledigt.</p>
+  {% endif %}
+</section>
+{% if admin.rolle == "admin" %}
+<section class="karte">
+  <h2>Schnell anlegen</h2>
+  <div class="schnell">
+    <a class="knopf" href="/admin/belegung">Buchung im Wochenplan</a>
+    <a class="knopf leise" href="/admin/belegung/sperre/neu">Sperre</a>
+    <a class="knopf leise" href="/admin/kunden#neu">Neuer Kunde</a>
+  </div>
+</section>
+{% endif %}
+</div>
 </div>
 {% endblock %}

@@ -104,6 +104,16 @@ Testzahlung nicht stimmen. Das Hauptsystem verweigert den
 Start mit gesetzter `PORTAL_URL`, solange `ZAHLUNG_PROVIDER=fake` ist – der echte Anbieter (Stripe
 oder Mollie) folgt nach der Entscheidung Ⓞ-13.
 
+Pflichtangaben und Rückmeldungen (`portal/.env`):
+
+- `PORTAL_IMPRESSUM_URL` und `PORTAL_DATENSCHUTZ_URL` erscheinen als Links in der Fußzeile jeder
+  Seite. Fehlen sie im Produktivbetrieb, startet das Portal trotzdem und schreibt eine Warnung ins
+  Log.
+- `PORTAL_WEBHOOK_ANBIETER` (Vorgabe `stripe`, mehrere kommagetrennt): Nur für diese Namen nimmt
+  `/zahlung/rueckmeldung/<anbieter>` Meldungen an, alle anderen bekommen 404. Warten schon 1000
+  Rückmeldungen auf das Hauptsystem, antwortet das Portal mit 503; der Anbieter versucht es dann
+  später erneut. Kundenanfragen werden immer vor Zahlungsrückmeldungen abgeholt.
+
 Die Testdatenbank `beachhub_portal_test` legt `portal/deploy/init-test-db.sql` (per
 Compose-Init-Skript bzw. im CI-Schritt) explizit mit `TEMPLATE template0 ENCODING 'UTF8'` an; ein
 einfaches `CREATE DATABASE … OWNER beachhub` aus `template1` liefert auf manchen Systemen
@@ -147,6 +157,7 @@ von selbst (spätestens nach einer Stunde, sofort nach einem Neustart des Haupts
 |---|---|
 | Kunden sehen „Anfrage gespeichert, Bestätigung folgt per E-Mail“ | Hauptsystem holt nicht ab: WireGuard/Netz, Zertifikat abgelaufen, `KANAL_TOKEN` ungleich. Nach 30 min bekommt der Betreiber eine Mail. |
 | Mail „Lesestand vom Portal abgelehnt“ | `PORTAL_CORE_PUBLIC_KEY` passt nicht zum Schlüssel des Hauptsystems. |
+| Kunden sehen „Zu viele Versuche“ beim Anmelden, obwohl sie es zum ersten Mal versuchen | Gesamtgrenze von 300 Anmeldemails je Zeitfenster erreicht, meist durch automatisierte Anfragen. Log prüfen; der Zähler läuft von selbst ab, ein Neustart setzt ihn zurück. |
 | Belegung leer mit „wird gerade geladen“ | Noch kein Lesestand angekommen: Admin-UI → System → „Lesestand jetzt erzeugen“ (Häkchen „Belegung und Tarife auch ohne Änderung neu erzeugen“ setzen). |
 
 ### Gutscheine und Stornotexte

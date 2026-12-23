@@ -2,53 +2,64 @@
 {% block content %}
 <h1>Belegungsplan</h1>
 {% if not felder %}
-<p>Kein aktives Feld vorhanden. Bitte zunächst ein Feld in den Stammdaten anlegen.</p>
+<div class="karte"><p>Kein aktives Feld vorhanden. Bitte zunächst ein <a href="/admin/felder">Feld in den Stammdaten</a> anlegen.</p></div>
 {% else %}
-<div class="karte werkzeuge">
+<p class="untertitel">{{ montag|datum }} – {{ sonntag|datum }} · Klicken Sie auf eine freie Zeit, um zu buchen.</p>
+<div class="karte plan-kopf">
+  <nav class="wochenwahl" aria-label="Woche wechseln">
+    <a class="knopf leise" href="/admin/belegung?{{ auswahl_query }}woche={{ vorher.isoformat() }}" aria-label="Vorherige Woche">‹</a>
+    <a class="knopf leise" href="/admin/belegung?{{ auswahl_query }}woche={{ heute.isoformat() }}">Heute</a>
+    <a class="knopf leise" href="/admin/belegung?{{ auswahl_query }}woche={{ nachher.isoformat() }}" aria-label="Nächste Woche">›</a>
+  </nav>
   <form method="get" action="/admin/belegung" id="belegung-feld-form" class="werkzeuge">
+    <label>Woche mit dem <input type="date" name="woche" value="{{ montag.isoformat() }}"></label>
     <fieldset class="feldauswahl">
       <legend>Felder</legend>
       {% for x in felder %}<label><input type="checkbox" name="feld" value="{{ x.id }}" {% if x.id in auswahl %}checked{% endif %}> {{ x.name }}</label>
       {% endfor %}
     </fieldset>
-    <input type="hidden" name="woche" value="{{ montag.isoformat() }}">
     <button>Anzeigen</button>
   </form>
-  <nav class="aktionen" aria-label="Woche wechseln">
-    <a class="aktion" href="/admin/belegung?{{ auswahl_query }}woche={{ vorher.isoformat() }}">« Vorherige Woche</a>
-    <a class="aktion" href="/admin/belegung?{{ auswahl_query }}woche={{ nachher.isoformat() }}">Nächste Woche »</a>
-  </nav>
 </div>
 {% if felder|length > auswahl|length and not auswahl_query %}<p class="small">Ohne Auswahl werden die ersten {{ auswahl|length }} Felder angezeigt.</p>{% endif %}
+<p class="legende"><span>frei</span><span class="l-belegt">gebucht</span><span class="l-sperre">gesperrt</span></p>
 
 {% for feld, tage in plaene %}
-<div class="karte">
+<section class="karte">
   <h2>{{ feld.name }}</h2>
   <div class="kalender">
     {% for tag in tage %}
-    <div class="tag">
-      <div class="kopf">{{ wochentage[loop.index0] }} {{ tag.datum.strftime("%d.%m.") }}</div>
+    <div class="tag{% if tag.datum == heute %} heute{% endif %}">
+      <div class="kopf"{% if tag.datum == heute %} aria-current="date"{% endif %}>{{ wochentage[loop.index0] }} {{ tag.datum.strftime("%d.%m.") }}</div>
+      {% set vor = namespace(buchung=None) %}
       {% for z in tag.zellen %}
-        {% if z.art == "frei" %}
-        <a class="zelle frei" href="/admin/belegung/buchung/neu?feld={{ feld.id }}&beginn={{ iso_lokal(z.slot.beginn) }}">{{ z.slot.beginn|uhrzeit }} frei</a>
+        {% if z.art == "frei" and z.slot.beginn <= jetzt %}
+        <span class="zelle vergangen"><span class="zeit">{{ z.slot.beginn|uhrzeit }}</span> –</span>
+        {% elif z.art == "frei" %}
+        <a class="zelle frei" href="/admin/belegung/buchung/neu?feld={{ feld.id }}&beginn={{ iso_lokal(z.slot.beginn) }}"><span class="zeit">{{ z.slot.beginn|uhrzeit }}</span> frei</a>
+        {% elif z.art == "buchung" and z.ausserhalb %}
+        <a class="zelle belegt ausserhalb" href="/admin/belegung/buchung/{{ z.buchung.id }}" title="Diese Buchung liegt außerhalb der aktuellen Öffnungszeiten. Bitte klären."><span class="zeit">{{ z.slot.beginn|uhrzeit }}</span> {{ z.buchung.kunde.name }} (außerhalb der Öffnung)</a>
         {% elif z.art == "buchung" %}
-        <a class="zelle belegt{% if not z.buchung.aktiv %} storno{% endif %}" href="/admin/belegung/buchung/{{ z.buchung.id }}">{{ z.slot.beginn|uhrzeit }} {{ z.buchung.kunde.name }}</a>
+        <a class="zelle belegt{% if vor.buchung == z.buchung.id %} folge{% endif %}" href="/admin/belegung/buchung/{{ z.buchung.id }}"><span class="zeit">{{ z.slot.beginn|uhrzeit }}</span> {{ z.buchung.kunde.name }}</a>
         {% else %}
         <div class="zelle sperre">
-          {{ z.slot.beginn|uhrzeit }} {{ z.sperre.grund }}
-          <form method="post" action="/admin/belegung/sperre/{{ z.sperre.id }}/loeschen" class="inline">
+          <span><span class="zeit">{{ z.slot.beginn|uhrzeit }}</span> {{ z.sperre.grund or "gesperrt" }}</span>
+          {% if admin.rolle == "admin" %}
+          <form method="post" action="/admin/belegung/sperre/{{ z.sperre.id }}/loeschen" class="inline" data-bestaetigen="Sperre {{ z.sperre.beginn|lokal }} bis {{ z.sperre.ende|lokal }} ({{ "alle Felder" if z.sperre.feld_id is none else feld.name }}) ganz löschen? Die Zeiten sind danach wieder buchbar.">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-            <button class="aktion" title="Sperre löschen">×</button>
+            <button class="aktion" title="Sperre löschen" aria-label="Sperre löschen">×</button>
           </form>
+          {% endif %}
         </div>
         {% endif %}
+        {% set vor.buchung = z.buchung.id if z.buchung else None %}
       {% else %}
         <div class="zelle leer">geschlossen</div>
       {% endfor %}
     </div>
     {% endfor %}
   </div>
-</div>
+</section>
 {% endfor %}
 {% endif %}
 <script src="/static/belegung.js"></script>

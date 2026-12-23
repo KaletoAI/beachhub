@@ -7,7 +7,8 @@ from typing import Any
 
 from beachhub_shared import hallenplan, signatur
 from beachhub_shared import lesestand as schema
-from sqlalchemy import func, or_, select
+from sqlalchemy import event, func, or_, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from beachhub_core import clock
@@ -37,9 +38,17 @@ from beachhub_core.services import (
     kundengruppen,
     mitgliedschaft,
     pin,
+    slots_db,
 )
 
 logger = logging.getLogger(__name__)
+
+# In `Session.info`: Dokumente, die diese Transaktion markiert hat (siehe `_markiere_beim_commit`).
+_MARKIERT = "lesestand_markiert"
+
+
+class DokumentUnbekannt(Exception):  # noqa: N818
+    """Name ohne Gegenstück: unbekanntes Dokument, ungültige UUID oder gelöschter Kunde."""
 
 
 def erzeuge_schluessel() -> str:
@@ -117,7 +126,7 @@ def baue_belegung(db: Session) -> schema.BelegungInhalt:
                 gueltig_von=b.gueltig_von,
                 gueltig_bis=b.gueltig_bis,
             )
-            for b in db.scalars(select(Betriebszeit))
+            for b in db.scalars(select(Betriebszeit).order_by(*slots_db.BETRIEBSZEIT_VORRANG))
         ],
         ausnahmetage=[
             schema.AusnahmeInfo(
@@ -426,13 +435,16 @@ def _inhalt(db: Session, name: str) -> dict[str, Any]:
     if name == "tarife":
         return baue_tarife(db).model_dump(mode="json")
     if name.startswith("konto:"):
-        kunde = db.get(Kunde, uuid.UUID(name.split(":", 1)[1]))
+        try:
+            kunde = db.get(Kunde, uuid.UUID(name.split(":", 1)[1]))
+        except ValueError as e:
+            raise DokumentUnbekannt(name) from e
         if kunde is None:
-            raise KeyError(name)
+            raise DokumentUnbekannt(name)
         return baue_konto(db, kunde).model_dump(mode="json")
     if name == hallenplan.DOKUMENT:
         return baue_hallenplan(db).model_dump(mode="json")
-    raise KeyError(name)
+    raise DokumentUnbekannt(name)
 
 
 def publiziere(db: Session, name: str) -> schema.Dokument:
@@ -471,6 +483,8 @@ def publiziere(db: Session, name: str) -> schema.Dokument:
     tmp = pfad.with_suffix(".json.tmp")
     tmp.write_text(dok.model_dump_json(), encoding="utf-8")
     os.replace(tmp, pfad)  # atomar: Version im Dateiinhalt und die Datei selbst bleiben in Sync
+    # Eigene, noch nicht festgeschriebene Änderungen stecken bereits in diesem Inhalt.
+    db.info.get(_MARKIERT, set()).discard(name)
     db.flush()
     return dok
 
@@ -486,6 +500,32 @@ def markiere_geaendert(db: Session, *namen: str) -> None:
         else:
             zeile.geaendert = True
     db.flush()
+    db.info.setdefault(_MARKIERT, set()).update(namen)
+
+
+@event.listens_for(Session, "before_commit")
+def _markiere_beim_commit(db: Session) -> None:
+    """Schreibt die Markierungen unmittelbar vor dem Commit noch einmal ausdrücklich.
+
+    War `geaendert` schon gesetzt, erzeugt das ORM kein UPDATE und damit keine Zeilensperre. Der
+    Verteiler könnte dann ohne diese Änderung veröffentlichen, die Markierung zurücksetzen – und
+    die Buchung fehlte Portal und Halle bis zur nächsten Änderung. Der Upsert sperrt die Zeile:
+    `publiziere` wartet auf den Commit oder wird danach erneut angestoßen. Erst am Ende und
+    sortiert, damit Buchungsvorgänge einander nicht länger als nötig blockieren."""
+    namen = db.info.pop(_MARKIERT, None)
+    for name in sorted(namen or ()):
+        db.execute(
+            insert(LesestandVersion)
+            .values(dokument=name, version=0, geaendert=True)
+            .on_conflict_do_update(
+                index_elements=[LesestandVersion.dokument], set_={"geaendert": True}
+            )
+        )
+
+
+@event.listens_for(Session, "after_rollback")
+def _verwirf_markierungen(db: Session) -> None:
+    db.info.pop(_MARKIERT, None)
 
 
 def markiere_rechnungskunden(db: Session) -> None:
@@ -529,10 +569,9 @@ def verarbeite_geaenderte(db: Session) -> list[str]:
             publiziere(db, name)
             db.commit()
             veroeffentlicht.append(name)
-        except (KeyError, ValueError):
-            # z. B. anonymisierter/gelöschter Kunde oder ein nicht (mehr) gültiger Name
-            # (ungültige UUID) – wie einen unbekannten Namen behandeln und die Markierung
-            # entfernen, statt sie endlos erneut zu versuchen.
+        except DokumentUnbekannt:
+            # Gelöschter Kunde oder ungültiger Name: Markierung entfernen, statt es endlos erneut
+            # zu versuchen. Jeder andere Fehler (Schlüssel, Datei, Daten) behält sie unten.
             db.rollback()
             zeile = db.get(LesestandVersion, name)
             if zeile is not None:

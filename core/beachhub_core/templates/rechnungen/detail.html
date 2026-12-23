@@ -1,8 +1,9 @@
 {% extends "base.html" %}{% block title %}Rechnung {{ r.nummer }}{% endblock %}
 {% block content %}
-<h1>Rechnung {{ r.nummer }}</h1>
-<p><span class="badge">{{ r.status }}</span>
-{% if integritaet %}<span class="badge">PDF unverändert</span>{% else %}<span class="badge">PDF fehlt oder verändert</span>{% endif %}</p>
+<a class="zurueck" href="/admin/rechnungen">‹ alle Rechnungen</a>
+<div class="seitenkopf"><h1>Rechnung {{ r.nummer }}</h1>{{ r.status|marke }}
+{% if integritaet %}<span class="badge ja">PDF unverändert</span>{% else %}<span class="badge schlecht">PDF fehlt oder verändert</span>{% endif %}
+{% if r.pdf_pfad %}<span class="aktionen"><a class="knopf" href="/admin/rechnungen/{{ r.id }}/pdf">PDF öffnen</a></span>{% endif %}</div>
 
 {% if r.art == "storno" %}
 <p class="karte">Stornorechnung (Korrekturbeleg) zu Rechnung {% if r.korrigiert %}<a href="/admin/rechnungen/{{ r.korrigiert_rechnung_id }}">{{ r.korrigiert.nummer }}</a>{% endif %}. Sie ist mit der Erstellung erledigt und steht deshalb auf „bezahlt“: Ein bereits bezahlter Betrag wurde dem Kunden als Guthaben gutgeschrieben, ein offener Betrag mindert die Forderung der korrigierten Rechnung.</p>
@@ -19,31 +20,28 @@
   <h2>Adresse</h2>
   <p>
     {{ r.adresse_snapshot.get("name", "") }}<br>
-    {{ r.adresse_snapshot.get("strasse", "") }}<br>
-    {{ r.adresse_snapshot.get("plz", "") }} {{ r.adresse_snapshot.get("ort", "") }}<br>
+    {% if r.adresse_snapshot.get("strasse") %}{{ r.adresse_snapshot.get("strasse", "") }}<br>{% endif %}
+    {% if r.adresse_snapshot.get("ort") %}{{ r.adresse_snapshot.get("plz", "") }} {{ r.adresse_snapshot.get("ort", "") }}<br>{% endif %}
     {{ r.adresse_snapshot.get("email", "") }}
   </p>
 </div>
 
 <div class="karte">
   <h2>Kopfdaten</h2>
-  <p>
-    Art: {{ r.art }}<br>
-    Datum: {{ r.datum|datum }}<br>
-    Leistungszeitraum: {{ r.leistung_von|datum }} – {{ r.leistung_bis|datum }}<br>
-    Fällig am: {{ r.faellig_am|datum }}<br>
-    {% if r.art != "storno" %}Offener Betrag: <strong>{{ offen|euro }}</strong><br>{% endif %}
-    {% if online > 0 %}Online bezahlt: {{ online|euro }}<br>{% endif %}
-    {% if guthaben > 0 %}Verrechnetes Guthaben: {{ guthaben|euro }}<br>{% endif %}
-    {% if r.korrigiert %}Korrigiert: <a href="/admin/rechnungen/{{ r.korrigiert_rechnung_id }}">Rechnung {{ r.korrigiert.nummer }}</a><br>{% endif %}
-    {% if r.dauerbuchung_id %}Abo: <a href="/admin/belegung/dauer/{{ r.dauerbuchung_id }}">Dauerbuchung anzeigen</a><br>{% endif %}
-    Kunde: <a href="/admin/kunden/{{ r.kunde_id }}">{{ r.kunde.name }}</a><br>
-
-    {% if r.bezahlt_am %}Bezahlt am: {{ r.bezahlt_am|lokal }}<br>{% endif %}
-  </p>
-  {% if r.pdf_pfad %}
-  <p><a class="aktion" href="/admin/rechnungen/{{ r.id }}/pdf">PDF öffnen</a></p>
-  {% else %}
+  <dl class="daten">
+    <dt>Kunde</dt><dd><a href="/admin/kunden/{{ r.kunde_id }}">{{ r.kunde.name }}</a></dd>
+    <dt>Art</dt><dd>{{ r.art|bezeichnung }}</dd>
+    <dt>Datum</dt><dd>{{ r.datum|datum }}</dd>
+    <dt>Leistungszeitraum</dt><dd>{{ r.leistung_von|datum }} – {{ r.leistung_bis|datum }}</dd>
+    <dt>Fällig am</dt><dd>{{ r.faellig_am|datum }}</dd>
+    {% if r.art != "storno" %}<dt>Offener Betrag</dt><dd>{{ offen|euro }}</dd>{% endif %}
+    {% if online > 0 %}<dt>Online bezahlt</dt><dd>{{ online|euro }}</dd>{% endif %}
+    {% if guthaben > 0 %}<dt>Verrechnetes Guthaben</dt><dd>{{ guthaben|euro }}</dd>{% endif %}
+    {% if r.bezahlt_am %}<dt>Bezahlt am</dt><dd>{{ r.bezahlt_am|lokal }}</dd>{% endif %}
+    {% if r.korrigiert %}<dt>Korrigiert</dt><dd><a href="/admin/rechnungen/{{ r.korrigiert_rechnung_id }}">Rechnung {{ r.korrigiert.nummer }}</a></dd>{% endif %}
+    {% if r.dauerbuchung_id %}<dt>Abo</dt><dd><a href="/admin/belegung/dauer/{{ r.dauerbuchung_id }}">Dauerbuchung anzeigen</a></dd>{% endif %}
+  </dl>
+  {% if not r.pdf_pfad %}
   <form method="post" action="/admin/rechnungen/{{ r.id }}/pdf">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <button>PDF erzeugen</button>
@@ -55,7 +53,7 @@
 <div class="karte">
   <h2>Positionen</h2>
   {% set auswaehlbar = not gutscheinbeleg and r.art != "storno" and r.status != "storniert" %}
-  <table>
+  <div class="tabelle"><table>
     <tr>{% if auswaehlbar %}<th></th>{% endif %}<th>Text</th><th class="rechts">USt</th><th class="rechts">Menge</th><th class="rechts">Brutto</th></tr>
     {% for p in r.positionen %}<tr>
       {% if auswaehlbar %}<td>{% if p.korrigiert_durch_id is none %}<input type="checkbox" form="teilstorno" name="positionen" value="{{ p.id }}" aria-label="Position {{ p.reihenfolge }} auswählen">{% else %}<span class="badge">korrigiert</span>{% endif %}</td>{% endif %}
@@ -64,17 +62,17 @@
       <td class="rechts">{{ p.menge }}</td>
       <td class="rechts">{{ p.brutto|euro }}</td>
     </tr>{% endfor %}
-  </table>
+  </table></div>
   {% if auswaehlbar %}
   <h3>Gutschrift für einzelne Positionen (Teil-Storno)</h3>
   <p class="small">Für Kulanz oder einen falsch berechneten Betrag. Die Buchungen bleiben bestehen, der Kunde behält die Termine, und sie werden nicht neu berechnet. Bereits bezahlte Beträge werden Guthaben; bei offener Rechnung sinkt die Forderung. Auch wenn Sie alle Positionen auswählen, gibt es keine neue Rechnung. Die Rechnung steht dann auf „storniert“.</p>
-  <form id="teilstorno" method="post" action="/admin/rechnungen/{{ r.id }}/teilstorno" class="zeile">
+  <form id="teilstorno" method="post" action="/admin/rechnungen/{{ r.id }}/teilstorno" class="zeile" data-bestaetigen="Stornorechnung für die ausgewählten Positionen erzeugen? Das lässt sich nicht rückgängig machen.">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <label>Grund <input name="grund" placeholder="z. B. Kulanz, falscher Preis"></label>
+    <label>Grund <input name="grund" maxlength="150" placeholder="z. B. Kulanz, falscher Preis"></label>
     <button class="gefahr">Teil-Stornorechnung für ausgewählte Positionen</button>
   </form>
   {% endif %}
-  <table>
+  <div class="tabelle"><table>
     <tr><th>Steuersatz</th><th class="rechts">Netto</th><th class="rechts">USt</th><th class="rechts">Brutto</th></tr>
     {% for z in steuer %}<tr>
       <td>{{ z.ust_satz|prozent }}</td>
@@ -88,28 +86,29 @@
       <td class="rechts">{{ r.ust|euro }}</td>
       <td class="rechts"><strong>{{ r.brutto|euro }}</strong></td>
     </tr>
-  </table>
+  </table></div>
 </div>
 
 {% if korrekturen %}
 <div class="karte">
   <h2>Korrekturen</h2>
-  <table>
+  <div class="tabelle"><table>
     <tr><th>Stornorechnung</th><th>Datum</th><th class="rechts">Betrag</th></tr>
     {% for k in korrekturen %}<tr>
       <td><a href="/admin/rechnungen/{{ k.id }}">{{ k.nummer }}</a></td>
       <td>{{ k.datum|datum }}</td>
       <td class="rechts">{{ k.brutto|euro }}</td>
     </tr>{% endfor %}
-  </table>
+  </table></div>
 </div>
 {% endif %}
 
 <div class="zeile">
 {% if not gutscheinbeleg and r.status == "offen" %}
 <div class="karte schmal">
-  <h2>Als bezahlt markieren</h2>
-  <form method="post" action="/admin/rechnungen/{{ r.id }}/bezahlt">
+  <h2>Zahlung eingegangen?</h2>
+  <p class="small">Setzt die Rechnung mit heutigem Datum auf „bezahlt“. Bitte erst nach Prüfung des Kontoauszugs.</p>
+  <form method="post" action="/admin/rechnungen/{{ r.id }}/bezahlt" data-bestaetigen="Rechnung {{ r.nummer }} über {{ offen|euro }} als bezahlt markieren?">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <button>Als bezahlt markieren</button>
   </form>
@@ -124,9 +123,9 @@
   {% else %}
   <p class="small">Für eine fehlerhaft ausgestellte Rechnung: Kundendaten zuerst ändern. Alle noch nicht korrigierten Positionen werden storniert, bereits Bezahltes wird Guthaben. Die Termine bleiben bestehen und werden wieder abrechenbar. Die neue Saisonrechnung erstellen Sie danach auf der {% if r.dauerbuchung_id %}<a href="/admin/belegung/dauer/{{ r.dauerbuchung_id }}">Abo-Seite</a>{% else %}Abo-Seite{% endif %} mit „Saisonrechnung erstellen“.</p>
   {% endif %}
-  <form method="post" action="/admin/rechnungen/{{ r.id }}/storno">
+  <form method="post" action="/admin/rechnungen/{{ r.id }}/storno" data-bestaetigen="Stornorechnung zu {{ r.nummer }} erzeugen? Das lässt sich nicht rückgängig machen.">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <label>Grund <input name="grund" required></label>
+    <label>Grund <input name="grund" maxlength="150" required></label>
     <button class="gefahr">Stornorechnung erzeugen</button>
   </form>
 </div>

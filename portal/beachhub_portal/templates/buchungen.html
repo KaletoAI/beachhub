@@ -1,32 +1,39 @@
 {% extends "base.html" %}{% block title %}Meine Buchungen{% endblock %}
 {% block content %}
 <h1>Meine Buchungen</h1>
-{% if meldung %}<div class="flash ok">{{ meldung }}</div>{% endif %}
+{% if meldung %}<div class="flash ok" role="status">{{ meldung }}</div>{% endif %}
 {% if einrichtung %}
 <div class="karte"><p>Dein Konto wird gerade eingerichtet. Deine Buchungen erscheinen hier in wenigen Augenblicken.</p></div>
 {% else %}
+{% if guthaben %}<p>Dein Guthaben: <strong>{{ guthaben|euro }}</strong> <span class="hinweis">– wird bei der nächsten Buchung verrechnet.</span></p>{% endif %}
 <section class="karte">
   <h2>Kommende</h2>
   {% if kommende %}
   <ul class="liste">
     {% for b in kommende %}
     <li>
-      <strong>{{ b.feld_name }}</strong> · {{ b.beginn|lokal }} bis {{ b.ende|uhrzeit }} Uhr · {{ b.preis|euro }}<br>
+      <div class="kopf"><strong>{{ b.beginn|lokal }} bis {{ b.ende|uhrzeit }} Uhr</strong><span class="betrag">{{ b.preis|euro }}</span></div>
+      <div>{{ b.feld_name }}{% if b.abo %} · Abo{% endif %}</div>
       {% if b.status == "bestaetigt" %}
-      Zahlencode für die Tür: <span class="pin">{{ b.pin or "–" }}</span>
+      <div class="tuercode"><span>Zahlencode für die Tür:</span> <span class="pin">{{ b.pin or "–" }}</span></div>
+      <p class="hinweis">Der Code gilt kurz vor Beginn und bis zum Ende deiner Buchung.</p>
       {% elif b.id in unvollstaendig %}
       <span class="badge warn">{{ unvollstaendig_text }}</span>
-      {% elif zahlung_urls.get(b.id) %}
-      <a class="knopf" href="{{ zahlung_urls[b.id] }}">Jetzt bezahlen (bis {{ b.reserviert_bis|uhrzeit }})</a>
-      {% else %}
+      {% elif not zahlung_urls.get(b.id) %}
       <span class="badge warn">Zahlung ausstehend</span>
       {% endif %}
-      {% if b.stornierbar and b.beginn > jetzt %}<br><a href="/buchungen/{{ b.id }}/stornieren">Stornieren</a>{% endif %}
+      {% if zahlung_urls.get(b.id) or (b.stornierbar and b.beginn > jetzt) %}
+      <div class="aktionen">
+        {% if b.id not in unvollstaendig and zahlung_urls.get(b.id) %}<a class="knopf" href="{{ zahlung_urls[b.id] }}">Jetzt bezahlen (bis {{ b.reserviert_bis|uhrzeit }} Uhr)</a>{% endif %}
+        {% if b.stornierbar and b.beginn > jetzt %}<a class="knopf leise" href="/buchungen/{{ b.id }}/stornieren" aria-label="Buchung am {{ b.beginn|lokal }} Uhr stornieren">Stornieren</a>{% endif %}
+      </div>
+      {% endif %}
     </li>
     {% endfor %}
   </ul>
   {% else %}
-  <p class="hinweis">Keine kommenden Buchungen. <a href="/">Jetzt buchen</a></p>
+  <p>Du hast keine kommenden Buchungen.</p>
+  <p><a class="knopf" href="/">Freie Zeiten ansehen</a></p>
   {% endif %}
 </section>
 {% if fruehere %}
@@ -34,11 +41,11 @@
   <h2>Frühere und stornierte</h2>
   <ul class="liste">
     {% for b in fruehere %}
-    <li>{{ b.feld_name }} · {{ b.beginn|lokal }} ·
-      {% if b.status == "storniert" %}storniert{% if b.storno and b.storno.kostenfrei %} (kostenfrei){% elif b.storno %} (Betrag bleibt fällig){% endif %}
-      {% elif b.status == "verfallen" %}verfallen (nicht bezahlt)
-      {% elif b.status == "abgelehnt" %}abgelehnt
-      {% else %}{{ b.preis|euro }}{% endif %}
+    <li><div class="kopf"><span>{{ b.beginn|lokal }} Uhr · {{ b.feld_name }}</span>
+      {% if b.status == "storniert" %}<span class="badge">storniert{% if b.storno and b.storno.kostenfrei %} (kostenfrei){% elif b.storno %} (Betrag bleibt fällig){% endif %}</span>
+      {% elif b.status == "verfallen" %}<span class="badge">verfallen (nicht bezahlt)</span>
+      {% elif b.status == "abgelehnt" %}<span class="badge">abgelehnt</span>
+      {% else %}<span class="betrag">{{ b.preis|euro }}</span>{% endif %}</div>
     </li>
     {% endfor %}
   </ul>

@@ -9,6 +9,7 @@ from fastapi import Request
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 from itsdangerous import BadSignature, URLSafeTimedSerializer
+from markupsafe import Markup
 
 from beachhub_core import clock, navigation
 from beachhub_core.config import settings
@@ -64,8 +65,80 @@ def wert(v: Any) -> str:
     return str(v)
 
 
+# Gespeicherte Kennungen → Wörter, die der Betreiber liest. Unbekanntes bleibt lesbar stehen.
+BEZEICHNUNGEN: dict[str, str] = {
+    "bestaetigt": "bestätigt",
+    "durchgefuehrt": "durchgeführt",
+    "nicht_erschienen": "nicht erschienen",
+    "teilweise_eingeloest": "teilweise eingelöst",
+    "eingeloest": "eingelöst",
+    "rueckgaengig": "rückgängig",
+    "manuell": "manuell",
+    "online": "online bezahlt",
+    "saison": "Saisonrechnung",
+    "einzel": "Einzelrechnung",
+    "storno": "Stornorechnung",
+    "gutschein": "Gutschein",
+    "auszahlung": "Auszahlung",
+    "verrechnung": "verrechnet",
+    "rueckbuchung": "Rückbuchung",
+    "ueberzahlung": "Überzahlung",
+    "storno_gutschrift": "Gutschrift aus Storno",
+    "betreiber": "Betreiber",
+    "kunde": "Kunde",
+    "admin": "Verwaltung",
+    "portal": "Portal",
+    "system": "automatisch",
+    "ausnahmetag": "Ausnahmetag",
+    # Ereignisse der Halle
+    "pin_akzeptiert": "Tür mit PIN geöffnet",
+    "pin_abgelehnt": "PIN abgelehnt",
+    "tastenfeld_fehlversuche": "viele Fehlversuche am Tastenfeld",
+    "praesenz_start": "Feld betreten",
+    "praesenz_ende": "Feld verlassen",
+    "praesenz_ohne_buchung": "Anwesenheit ohne Buchung",
+    "tuer_offen_ausserhalb": "Tür offen außerhalb der Zeiten",
+    "licht_geschaltet": "Licht geschaltet",
+    "heizung_gesetzt": "Heizung eingestellt",
+    "ha_nicht_erreichbar": "Home Assistant nicht erreichbar",
+    "aktor_fehler": "Gerät reagiert nicht",
+    "plan_verworfen": "Plan verworfen",
+    "handbetrieb_an": "Handbetrieb an",
+    "handbetrieb_aus": "Handbetrieb aus",
+    "dienst_gestartet": "Hallendienst gestartet",
+    "ist_temperatur": "gemessen",
+    "dauer_minuten": "Dauer (Minuten)",
+    "buchung_id": "Buchung",
+    "feld_id": "Feld",
+    "entity": "Gerät",
+}
+_MARKEN = {
+    "bestaetigt": "ja",
+    "durchgefuehrt": "ja",
+    "bezahlt": "ja",
+    "aktiv": "ja",
+    "offen": "warn",
+    "reserviert": "warn",
+    "angefragt": "warn",
+    "teilweise_eingeloest": "warn",
+    "gesperrt": "schlecht",
+    "nicht_erschienen": "schlecht",
+}
+
+
+def bezeichnung(v: str | None) -> str:
+    return BEZEICHNUNGEN.get(v or "", (v or "–").replace("_", " "))
+
+
+def marke(v: str) -> Markup:
+    """Status als farbige Marke; die Farbe unterstreicht den Text nur, sie ersetzt ihn nicht."""
+    return Markup('<span class="badge {}">{}</span>').format(_MARKEN.get(v, "nein"), bezeichnung(v))
+
+
 templates.env.filters.update(
     {
+        "bezeichnung": bezeichnung,
+        "marke": marke,
         "euro": euro,
         "gutscheincode": anzeige,
         "lokal": f_lokal,

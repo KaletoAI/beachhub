@@ -12,23 +12,27 @@
   <label>Bis <input type="date" name="bis" value="{{ bis }}"></label>
   <label>Kunde <input name="q" value="{{ q }}" placeholder="Name"></label>
   <button>Filtern</button>
-  <a class="aktion" href="/admin/rechnungen/export.csv?von={{ von }}&bis={{ bis }}">CSV-Export</a>
+  <a class="knopf leise" href="/admin/rechnungen/export.csv?von={{ von }}&bis={{ bis }}" title="Alle Rechnungen des Zeitraums, unabhängig von Status und Kunde">CSV für den Zeitraum</a>
 </form>
+{% if status or q %}<p class="small">Die CSV enthält alle Rechnungen des Zeitraums. Status und Kunde filtern nur diese Ansicht.</p>{% endif %}
 
 <div class="karte">
-<table>
+<div class="tabelle"><table>
   <tr><th>Nummer</th><th>Datum</th><th>Kunde</th><th>Art</th><th class="rechts">Brutto</th><th class="rechts">Offen</th><th>Status</th><th>Fällig</th><th></th></tr>
   {% for r in rechnungen %}<tr>
-    <td>{{ r.nummer }}</td>
+    <td><a class="aktion" href="/admin/rechnungen/{{ r.id }}">{{ r.nummer }}</a></td>
     <td>{{ r.datum|datum }}</td>
     <td>{{ r.adresse_snapshot.get("name", "") }}</td>
-    <td>{{ r.art }}</td>
+    <td>{{ r.art|bezeichnung }}</td>
     <td class="rechts">{{ r.brutto|euro }}</td>
     <td class="rechts">{{ offen_je_rechnung[r.id]|euro if offen_je_rechnung[r.id] else "–" }}</td>
-    <td>{{ r.status }}</td>
-    <td>{{ r.faellig_am|datum }}</td>
+    <td>{{ r.status|marke }}</td>
+    <td>{% if r.status == "offen" and r.faellig_am < heute %}<span class="ueberfaellig">{{ r.faellig_am|datum }} – überfällig</span>{% else %}{{ r.faellig_am|datum }}{% endif %}</td>
     <td><a class="aktion" href="/admin/rechnungen/{{ r.id }}">öffnen</a> · <a class="aktion" href="/admin/rechnungen/{{ r.id }}/pdf">PDF</a></td>
-  </tr>{% endfor %}
-</table>
+  </tr>{% else %}
+    <tr><td colspan="9" class="leer">Keine Rechnungen gefunden.</td></tr>
+  {% endfor %}
+</table></div>
+{% if gekuerzt %}<p class="small">Es werden nur die neuesten {{ rechnungen|length }} Treffer angezeigt. Bitte den Zeitraum eingrenzen.</p>{% endif %}
 </div>
 {% endblock %}

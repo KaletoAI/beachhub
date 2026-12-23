@@ -47,6 +47,7 @@ def belegung_seite(
         vortag=tage[i - 1] if i > 0 else None,
         folgetag=tage[i + 1] if i + 1 < len(tage) else None,
         ansicht=ansicht,
+        rechnungskunde=inhalt.rechnungskunde if inhalt else False,
     )
 
 

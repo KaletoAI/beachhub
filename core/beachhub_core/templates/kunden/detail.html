@@ -1,43 +1,51 @@
 {% extends "base.html" %}{% block title %}{{ kunde.name }}{% endblock %}
 {% block content %}
-<h1>{{ kunde.name }}</h1>
-{% if fehler %}<p class="fehler">{{ fehler }}</p>{% endif %}
+<a class="zurueck" href="/admin/kunden">‹ alle Kunden</a>
+<div class="seitenkopf"><h1>{{ kunde.name }}</h1>{% if mitgliedschaft == "mitglied" %}<span class="badge ja">Mitglied</span>{% elif mitgliedschaft == "beantragt" %}<span class="badge warn">Mitgliedschaft beantragt</span>{% endif %}{% if kunde.rechnungskunde %}<span class="badge">Rechnungskunde</span>{% endif %}</div>
+{% if fehler %}<p class="fehler" role="alert">{{ fehler }}</p>{% endif %}
 {% if kunde.anonymisiert_am %}<p class="badge">anonymisiert am {{ kunde.anonymisiert_am|datum }}</p>{% endif %}
 <div class="zeile">
 <form method="post" action="/admin/kunden/{{ kunde.id }}" class="karte">
+  <h2>Kontaktdaten</h2>
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <label>Name <input name="name" value="{{ kunde.name }}" required></label>
   <label>E-Mail <input name="email" type="email" value="{{ kunde.email }}" required></label>
   <p>Gruppe heute: <strong>{{ gruppe_heute.name }}</strong></p>
-  <label><input type="checkbox" name="rechnungskunde" value="1" {% if kunde.rechnungskunde %}checked{% endif %}> Rechnungskunde – bucht nicht online</label>
+  <label class="schalter"><input type="checkbox" name="rechnungskunde" value="1" {% if kunde.rechnungskunde %}checked{% endif %}> Rechnungskunde – bucht nicht online</label>
   <label>Straße <input name="adresse_strasse" value="{{ kunde.adresse_strasse }}"></label>
-  <label>PLZ <input name="adresse_plz" value="{{ kunde.adresse_plz }}"></label>
+  <div class="zeile">
+  <label>PLZ <input name="adresse_plz" maxlength="10" value="{{ kunde.adresse_plz }}"></label>
   <label>Ort <input name="adresse_ort" value="{{ kunde.adresse_ort }}"></label>
+  </div>
   <button>Speichern</button>
 </form>
 
 <div class="karte">
   <h2>Guthaben</h2>
-  <p>Saldo: <strong>{{ kunde.guthaben|euro }}</strong></p>
+  <p>Aktuell: <strong class="betrag-gross">{{ kunde.guthaben|euro }}</strong></p>
   <form method="post" action="/admin/kunden/{{ kunde.id }}/guthaben">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <label>Betrag <input name="betrag" placeholder="25,00" required></label>
-    <label>Art <select name="art">
-      <option value="manuell">manuelle Buchung</option>
-      <option value="auszahlung">Auszahlung</option>
+    <input type="hidden" name="stand" value="{{ kunde.guthaben }}">
+    <label>Was möchten Sie tun? <select name="art">
+      <option value="manuell">Gutschrift – Guthaben erhöhen</option>
+      <option value="abzug">Abzug – Guthaben verringern</option>
+      <option value="auszahlung">Auszahlung – Geld wurde überwiesen</option>
     </select></label>
-    <label>Notiz <input name="notiz"></label>
-    <button>Buchen</button>
+    <label>Betrag <span class="einheit">(Euro)</span> <input name="betrag" inputmode="decimal" placeholder="25,00" required></label>
+    <label>Notiz <input name="notiz" maxlength="200"></label>
+    <button>Guthaben buchen</button>
   </form>
-  <table>
-    <tr><th>Datum</th><th>Betrag</th><th>Art</th><th>Notiz</th></tr>
+  {% if guthaben %}
+  <div class="tabelle"><table>
+    <tr><th>Datum</th><th class="rechts">Betrag</th><th>Art</th><th>Notiz</th></tr>
     {% for b in guthaben %}<tr>
       <td>{{ b.created_at|lokal }}</td>
-      <td>{{ b.betrag|euro }}</td>
-      <td>{{ b.art }}</td>
+      <td class="rechts">{{ b.betrag|euro }}</td>
+      <td>{{ b.art|bezeichnung }}</td>
       <td>{{ b.notiz }}</td>
     </tr>{% endfor %}
-  </table>
+  </table></div>
+  {% endif %}
 </div>
 </div>
 
@@ -52,21 +60,21 @@
   {% endif %}
   {% if kunde.mitglied_antrag_hinweis %}<p>Angaben im Antrag: {{ kunde.mitglied_antrag_hinweis }}</p>{% endif %}
   <p class="small">Prüfen Sie die Angaben gegen die Mitgliederliste des Vereins. Mitglied können nur Privatpersonen sein.</p>
-  <form method="post" action="/admin/kunden/{{ kunde.id }}/mitgliedschaft">
+  <form method="post" action="/admin/kunden/{{ kunde.id }}/mitgliedschaft" class="werkzeuge">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <label>Mitglied bis <input type="date" name="bis" value="{{ vorschlag_bis.isoformat() }}" required></label>
     <button>{{ "Verlängern" if mitgliedschaft == "mitglied" else "Freischalten" }}</button>
   </form>
   {% if mitgliedschaft == "beantragt" %}
-  <form method="post" action="/admin/kunden/{{ kunde.id }}/mitgliedschaft/antrag-verwerfen">
+  <form method="post" action="/admin/kunden/{{ kunde.id }}/mitgliedschaft/antrag-verwerfen" data-bestaetigen="Antrag wirklich verwerfen?">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <button class="gefahr">Antrag verwerfen</button>
   </form>
   {% endif %}
   {% if mitgliedschaft == "mitglied" %}
-  <form method="post" action="/admin/kunden/{{ kunde.id }}/mitgliedschaft/beenden">
+  <form method="post" action="/admin/kunden/{{ kunde.id }}/mitgliedschaft/beenden" class="werkzeuge trenner" data-bestaetigen="Mitgliedschaft jetzt beenden? Bestehende Buchungen zum Mitgliedspreis erscheinen danach unter „Klärung Mitgliedschaft“.">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <label>Grund <input name="grund" required></label>
+    <label>Grund für das Ende <input name="grund" maxlength="300" required></label>
     <button class="gefahr">Mitgliedschaft beenden</button>
   </form>
   {% endif %}
@@ -75,7 +83,7 @@
 {% if abos %}
 <div class="karte">
   <h2>Dauerbuchungen</h2>
-  <table>
+  <div class="tabelle"><table>
     <tr><th>Feld</th><th>Termin</th><th>Gültig</th><th></th></tr>
     {% for d in abos %}<tr>
       <td>{{ d.feld.name }}</td>
@@ -83,45 +91,45 @@
       <td>{{ d.gueltig_von|datum }} – {{ d.gueltig_bis|datum }}{% if d.beendet_ab %} · beendet ab {{ d.beendet_ab|datum }}{% endif %}</td>
       <td><a class="aktion" href="/admin/belegung/dauer/{{ d.id }}">anzeigen</a></td>
     </tr>{% endfor %}
-  </table>
+  </table></div>
 </div>
 {% endif %}
 
 <div class="karte">
-  <h2>Buchungen</h2>
-  <table>
-    <tr><th>Datum</th><th>Feld</th><th>Status</th><th>Preis</th><th></th></tr>
+  <h2>Buchungen <span class="einheit">seit einem Jahr und künftig</span></h2>
+  <div class="tabelle"><table>
+    <tr><th>Datum</th><th>Feld</th><th>Status</th><th class="rechts">Preis</th><th></th></tr>
     {% for b in buchungen %}<tr>
       <td>{{ b.beginn|lokal }}</td>
       <td>{{ b.feld.name }}</td>
-      <td>{{ b.status }}</td>
-      <td>{{ b.preis|euro }}</td>
+      <td>{{ b.status|marke }}</td>
+      <td class="rechts">{{ b.preis|euro }}</td>
       <td><a class="aktion" href="/admin/belegung/buchung/{{ b.id }}">anzeigen</a></td>
     </tr>{% endfor %}
-  </table>
+  </table></div>
 </div>
 
 <div class="karte">
   <h2>Rechnungen</h2>
-  <table>
-    <tr><th>Nummer</th><th>Datum</th><th>Brutto</th><th>Status</th><th></th></tr>
+  <div class="tabelle"><table>
+    <tr><th>Nummer</th><th>Datum</th><th class="rechts">Betrag</th><th>Status</th><th></th></tr>
     {% for r in rechnungen %}<tr>
       <td><a href="/admin/rechnungen/{{ r.id }}">{{ r.nummer }}</a></td>
       <td>{{ r.datum|datum }}</td>
-      <td>{{ r.brutto|euro }}</td>
-      <td>{{ r.status }}</td>
+      <td class="rechts">{{ r.brutto|euro }}</td>
+      <td>{{ r.status|marke }}</td>
       <td><a class="aktion" href="/admin/rechnungen/{{ r.id }}/pdf">PDF</a></td>
     </tr>{% endfor %}
-  </table>
+  </table></div>
 </div>
 
-<div class="karte">
-  <h2>Audit</h2>
-  <table>
+<details class="karte">
+  <summary>Änderungsprotokoll</summary>
+  <div class="tabelle"><table>
     <tr><th>Zeitpunkt</th><th>Quelle</th><th>Änderung</th></tr>
     {% for a in audit %}<tr>
       <td>{{ a.zeitpunkt|lokal }}</td>
-      <td>{{ a.quelle }}</td>
+      <td>{{ a.quelle|bezeichnung }}</td>
       <td>
         {% if a.vorher_json is none %}angelegt
         {% elif a.nachher_json is none %}gelöscht
@@ -132,16 +140,27 @@
         {% endif %}
       </td>
     </tr>{% endfor %}
-  </table>
-</div>
+  </table></div>
+</details>
 
-<div class="karte schmal">
-  <h2>Anonymisieren</h2>
-  <p>Entfernt personenbezogene Daten des Kunden unwiderruflich (DSGVO-Löschung).</p>
+{% if admin.rolle == "admin" and not kunde.anonymisiert_am %}
+<details class="karte schmal gefahrenzone">
+  <summary>Kunde anonymisieren</summary>
+  <p>Entfernt Name, E-Mail und Adresse des Kunden unwiderruflich (DSGVO-Löschung).</p>
+  {% if kunde.guthaben or offene_rechnungen or kuenftige %}
+  <div class="flash warn">Vorher klären:
+    <ul>
+      {% if kunde.guthaben %}<li>Guthaben von {{ kunde.guthaben|euro }}</li>{% endif %}
+      {% if offene_rechnungen %}<li>offene Rechnungen: {{ offene_rechnungen }}</li>{% endif %}
+      {% if kuenftige %}<li>künftige Buchungen: {{ kuenftige }}</li>{% endif %}
+    </ul>
+  </div>
+  {% endif %}
   <form method="post" action="/admin/kunden/{{ kunde.id }}/anonymisieren">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <label><input type="checkbox" name="bestaetigt" value="1" required> Ich bin sicher, dass dieser Kunde anonymisiert werden soll</label>
+    <label class="schalter"><input type="checkbox" name="bestaetigt" value="1" required> Ich bin sicher, dass dieser Kunde anonymisiert werden soll</label>
     <button class="gefahr">Anonymisieren</button>
   </form>
-</div>
+</details>
+{% endif %}
 {% endblock %}

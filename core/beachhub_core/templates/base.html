@@ -6,9 +6,12 @@
 <title>{% block title %}Beachhub{% endblock %} · Beachhub</title>
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/static/style.css">
+<script src="/static/ui.js" defer></script>
 </head>
-<body>
+<body{% if admin and admin.rolle != "admin" %} class="nur-lesen"{% endif %}>
+<a class="sprung" href="#inhalt">Zum Inhalt springen</a>
 <header class="top">
+  <div class="kopfband">
   <div class="topzeile">
     <a class="brand" href="/admin">Beachhub</a>
     {% if admin %}
@@ -24,6 +27,7 @@
     </form>
     {% endif %}
   </div>
+  </div>
   {% if admin and nav_bereich and nav_bereich.unterpunkte %}
   <div class="unternav">
     <nav class="unternavzeile" aria-label="{{ nav_bereich.name }}">
@@ -34,9 +38,10 @@
   </div>
   {% endif %}
 </header>
-<main>
-  {% if uhr_override %}<div class="flash fehler">Achtung: Systemdatum überschrieben auf {{ uhr_override|datum }}</div>{% endif %}
-  {% if flash %}<div class="flash {{ flash.art }}">{{ flash.text }}</div>{% endif %}
+<main id="inhalt">
+  {% if admin and admin.rolle != "admin" %}<div class="flash warn">Ihr Zugang darf nur lesen. Schaltflächen zum Ändern sind ausgeblendet.</div>{% endif %}
+  {% if uhr_override %}<div class="flash warn">Achtung: Systemdatum überschrieben auf {{ uhr_override|datum }}</div>{% endif %}
+  {% if flash %}<div class="flash {{ flash.art }}" role="{{ 'status' if flash.art == 'ok' else 'alert' }}">{{ flash.text }}</div>{% endif %}
   {% block content %}{% endblock %}
 </main>
 </body>

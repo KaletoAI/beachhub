@@ -1,185 +1,224 @@
 :root {
-  --bg:#f2f5f8; --fg:#1f2933; --gedaempft:#5a6775;
-  --akzent:#0b4f6c; --akzent-hell:#e3eef4; --akzent-text:#0b4f6c;
-  --rand:#d3dbe3; --rand-stark:#b6c2cd; --karte:#fff;
-  --ok:#1b7f3b; --ok-bg:#e6f4ea; --fehler:#b42318; --fehler-bg:#fdecea;
-  --warn:#b7791f; --warn-bg:#fdf6e7; --kopf:#0b4f6c; --kopf-fg:#fff;
-  --schatten:0 1px 2px rgba(16,32,48,.06), 0 1px 8px rgba(16,32,48,.04);
-  --radius:8px;
+  --bg:#f6f4ef; --fg:#1d2b33; --gedaempft:#56646e;
+  --akzent:#0a6480; --akzent-hell:#e2f0f4; --akzent-text:#0a5a73; --auf-akzent:#fff;
+  --rand:#e0dbd0; --rand-stark:#8a959c; --karte:#fff; --flaeche:#faf8f4;
+  --ok:#1a6f36; --ok-bg:#e5f4e9; --fehler:#b02a1e; --fehler-bg:#fdecea;
+  --warn:#855200; --warn-bg:#fdf1d8; --sonne:#f2a93b;
+  --kopf:#0b3f52; --kopf-fg:#fff;
+  --schatten:0 1px 2px rgba(29,43,51,.05), 0 4px 16px rgba(29,43,51,.05);
+  --radius:12px; --radius-klein:8px;
+  color-scheme:light dark;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg:#121417; --fg:#e6e9ee; --gedaempft:#9aa6b3;
-    --akzent:#5fb3d1; --akzent-hell:#17323f; --akzent-text:#8ecbe3;
-    --rand:#2e363f; --rand-stark:#414b56; --karte:#1a1e24;
-    --ok:#5dd48b; --ok-bg:#11291b; --fehler:#f78b80; --fehler-bg:#2b1614;
-    --warn:#e0b365; --warn-bg:#2a2113; --kopf:#0d2430; --kopf-fg:#e6e9ee;
+    --bg:#101619; --fg:#e7ebed; --gedaempft:#a1aeb6;
+    --akzent:#5cbbd6; --akzent-hell:#15323d; --akzent-text:#8fd3e6; --auf-akzent:#08222c;
+    --rand:#2a353b; --rand-stark:#6b7a83; --karte:#182126; --flaeche:#141c20;
+    --ok:#6bd694; --ok-bg:#122b1c; --fehler:#f79a90; --fehler-bg:#321a17;
+    --warn:#eebf6d; --warn-bg:#2e2412; --kopf:#0b2935; --kopf-fg:#e7ebed;
     --schatten:0 1px 2px rgba(0,0,0,.4);
   }
 }
 * { box-sizing:border-box; }
-body { margin:0; font:15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--fg); }
-:focus-visible { outline:2px solid var(--akzent); outline-offset:2px; border-radius:3px; }
+body { margin:0; font:15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--fg); }
+:focus-visible { outline:3px solid var(--sonne); outline-offset:2px; border-radius:4px; }
+.sprung { position:absolute; left:-999px; top:0; z-index:10; background:var(--karte); color:var(--akzent-text); padding:.6rem 1rem; }
+.sprung:focus { left:.5rem; top:.5rem; }
 
 /* ---------- Kopfbereich: Hauptmenü und Unternavigation als zwei Zeilen ---------- */
-header.top { background:var(--kopf); color:var(--kopf-fg); box-shadow:var(--schatten); margin-bottom:1.25rem; }
-.topzeile { display:flex; align-items:center; gap:1.25rem; max-width:1200px; margin:0 auto; padding:.55rem 1rem; }
-.brand { font-weight:700; font-size:1.05rem; color:var(--kopf-fg); text-decoration:none; letter-spacing:.02em; }
-.hauptnav { display:flex; gap:.25rem; flex-wrap:wrap; }
-.hauptnav a {
-  color:var(--kopf-fg); text-decoration:none; padding:.35rem .7rem; border-radius:var(--radius);
-  opacity:.82; white-space:nowrap;
-}
-.hauptnav a:hover { opacity:1; background:rgba(255,255,255,.12); }
-.hauptnav a[aria-current] { opacity:1; background:rgba(255,255,255,.18); font-weight:600; }
-.abmelden { margin-left:auto; display:flex; align-items:center; gap:.6rem; }
-.abmelden .wer { color:var(--kopf-fg); opacity:.75; font-size:.9rem; white-space:nowrap; }
+header.top { margin-bottom:1.6rem; }
+.kopfband { background:var(--kopf); color:var(--kopf-fg); border-bottom:3px solid var(--sonne); }
+.topzeile { display:flex; align-items:center; gap:1.25rem; max-width:1240px; margin:0 auto; padding:.6rem 1.25rem; }
+.brand { font-weight:750; font-size:1.12rem; color:var(--kopf-fg); text-decoration:none; letter-spacing:.01em; }
+.brand::before { content:""; display:inline-block; width:.72em; height:.72em; margin-right:.45em; border-radius:50%; background:var(--sonne); }
+.hauptnav { display:flex; gap:.2rem; flex-wrap:wrap; }
+.hauptnav a { color:var(--kopf-fg); text-decoration:none; padding:.4rem .8rem; border-radius:999px; white-space:nowrap; }
+.hauptnav a:hover { background:rgba(255,255,255,.12); }
+.hauptnav a[aria-current] { background:rgba(255,255,255,.2); font-weight:650; }
+.abmelden { margin-left:auto; display:flex; align-items:center; gap:.7rem; }
+.abmelden .wer { font-size:.9rem; white-space:nowrap; }
 /* Muss .aktion überschreiben: dessen Akzentfarbe wäre auf dem dunklen Kopf unlesbar. */
-.abmelden button.aktion {
-  background:rgba(255,255,255,.14); color:var(--kopf-fg);
-  border:1px solid rgba(255,255,255,.25); border-radius:6px; padding:.3rem .8rem;
-}
-.abmelden button.aktion:hover { background:rgba(255,255,255,.26); border-bottom-color:rgba(255,255,255,.25); }
+.abmelden button.aktion { background:transparent; color:var(--kopf-fg); border:1px solid rgba(255,255,255,.4); border-radius:999px; padding:.3rem .9rem; }
+.abmelden button.aktion:hover { background:rgba(255,255,255,.15); text-decoration:none; }
 
 /* Der Balken läuft über die volle Breite, sein Inhalt sitzt im selben zentrierten
-   Bereich wie Hauptmenü und Seiteninhalt – sonst beginnt das Untermenü auf breiten
-   Bildschirmen am linken Rand, während Titel und Marke eingerückt sind. */
-.unternav {
-  background:var(--karte); border-top:1px solid var(--rand); border-bottom:1px solid var(--rand);
-}
-.unternavzeile {
-  display:flex; gap:.1rem; flex-wrap:wrap;
-  max-width:1200px; margin:0 auto; padding:0 1rem;
-}
-.unternavzeile a {
-  color:var(--gedaempft); text-decoration:none; padding:.5rem .75rem;
-  border-bottom:2px solid transparent; margin-bottom:-1px; white-space:nowrap; font-size:.94rem;
-}
+   Bereich wie Hauptmenü und Seiteninhalt. */
+.unternav { background:var(--karte); border-bottom:1px solid var(--rand); }
+.unternavzeile { display:flex; gap:.2rem; flex-wrap:wrap; max-width:1240px; margin:0 auto; padding:0 1.25rem; }
+.unternavzeile a { color:var(--gedaempft); text-decoration:none; padding:.65rem .8rem; border-bottom:3px solid transparent; margin-bottom:-1px; white-space:nowrap; font-size:.94rem; }
 .unternavzeile a:hover { color:var(--akzent-text); border-bottom-color:var(--rand-stark); }
-.unternavzeile a[aria-current] { color:var(--akzent-text); border-bottom-color:var(--akzent); font-weight:600; }
+.unternavzeile a[aria-current] { color:var(--akzent-text); border-bottom-color:var(--akzent); font-weight:650; }
 
-main { max-width:1200px; margin:0 auto; padding:0 1rem 2.5rem; }
-h1 { font-size:1.45rem; margin:.25rem 0 1.1rem; font-weight:650; }
-h2 { font-size:1.08rem; margin:0 0 .75rem; font-weight:650; }
+main { max-width:1240px; margin:0 auto; padding:0 1.25rem 3rem; }
+h1 { font-size:1.7rem; line-height:1.2; margin:0 0 1rem; font-weight:720; letter-spacing:-.01em; }
+h2 { font-size:1.1rem; margin:0 0 .8rem; font-weight:680; }
+h3 { font-size:1rem; margin:1.4rem 0 .5rem; font-weight:680; }
 p { margin:0 0 .7rem; }
 a { color:var(--akzent-text); }
+.zurueck { display:inline-block; margin-bottom:.4rem; text-decoration:none; font-size:.92rem; }
+.zurueck:hover { text-decoration:underline; }
+.seitenkopf { display:flex; flex-wrap:wrap; align-items:center; gap:.6rem 1rem; margin-bottom:1.2rem; }
+.seitenkopf h1 { margin:0; }
+.seitenkopf .aktionen { margin-left:auto; }
+.untertitel { color:var(--gedaempft); margin:-.6rem 0 1.2rem; }
 
 /* ---------- Karten und Formulare ---------- */
-.karte { background:var(--karte); border:1px solid var(--rand); border-radius:var(--radius); padding:1.1rem; margin-bottom:1.1rem; box-shadow:var(--schatten); }
-.karte > h2:first-child { margin-top:0; }
-.schmal { max-width:480px; }
+.karte { background:var(--karte); border:1px solid var(--rand); border-radius:var(--radius); padding:1.25rem; margin-bottom:1.25rem; box-shadow:var(--schatten); }
+.karte > :last-child { margin-bottom:0; }
+.karte .karte { box-shadow:none; background:var(--flaeche); margin-top:1rem; }
+.schmal { max-width:560px; }
+details.karte > summary { cursor:pointer; font-weight:680; font-size:1.05rem; }
+details.karte[open] > summary { margin-bottom:1rem; }
+details.gefahrenzone { border-color:var(--fehler); }
 
-fieldset { border:0; border-top:1px solid var(--rand); margin:0 0 1.1rem; padding:1rem 0 0; }
+fieldset { border:0; border-top:1px solid var(--rand); margin:0 0 1.2rem; padding:1.1rem 0 0; min-width:0; }
 fieldset:first-of-type { border-top:0; padding-top:0; }
+fieldset:last-of-type { margin-bottom:.5rem; }
+legend { float:left; width:100%; font-weight:680; font-size:1rem; color:var(--fg); padding:0 0 .7rem; }
+legend + * { clear:both; }
 /* Ein Formular, das einer Tabelle folgt, braucht Luft – sonst klebt seine erste
    Gruppenüberschrift an der letzten Zeile. */
-table + form { display:block; margin-top:1.2rem; }
-fieldset:last-of-type { margin-bottom:.5rem; }
-legend { font-weight:650; font-size:.82rem; letter-spacing:.06em; text-transform:uppercase; color:var(--gedaempft); padding:0 0 .5rem; }
-.hinweis { font-size:.86rem; color:var(--gedaempft); margin:-.5rem 0 .9rem; }
-label .hinweis { display:block; margin:.2rem 0 0; }
-/* Kurze Eingaben nebeneinander, damit lange Formulare nicht endlos untereinander stehen.
-   Subgrid hält Beschriftung, Feld und Hinweistext über die Spalten hinweg auf einer Linie,
-   auch wenn eine Beschriftung zweizeilig umbricht. */
-.raster { display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:0 1.25rem; }
-/* Genau drei Elemente je Feld – Bezeichnung, Eingabe, Hinweis –, sonst geraten die Zeilen
-   des Subgrids durcheinander. */
-.raster label { display:grid; grid-template-rows:subgrid; grid-row:span 3; gap:.25rem; margin-bottom:.9rem; }
-.raster label > input { margin-top:0; align-self:start; }
+.tabelle + form { display:block; margin-top:1.2rem; }
+.hinweis { font-size:.9rem; color:var(--gedaempft); margin:0 0 1rem; max-width:80ch; }
+label .hinweis { display:block; font-weight:400; margin:.25rem 0 0; }
+/* Kurze Eingaben nebeneinander. Subgrid hält Beschriftung, Feld und Hinweistext über die
+   Spalten hinweg auf einer Linie. Genau drei Elemente je Feld, sonst geraten die Zeilen
+   durcheinander. */
+.raster { display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:0 1.5rem; }
+.raster label { display:grid; grid-template-rows:subgrid; grid-row:span 3; gap:.25rem; margin-bottom:1rem; }
+.raster label > input, .raster label > select { margin-top:0; align-self:start; }
 .raster label > .hinweis { margin:0; align-self:start; }
 
-label { display:block; margin-bottom:.8rem; font-size:.9rem; color:var(--gedaempft); }
-label > input, label > select, label > textarea { margin-top:.25rem; }
-input, select, textarea {
-  width:100%; padding:.45rem .6rem; border:1px solid var(--rand-stark); border-radius:6px;
-  background:var(--karte); color:var(--fg); font:inherit;
-}
+label { display:block; margin-bottom:.9rem; font-size:.92rem; font-weight:550; }
+label > input, label > select, label > textarea { margin-top:.3rem; }
+input, select, textarea { width:100%; min-height:2.6rem; padding:.5rem .7rem; border:1px solid var(--rand-stark); border-radius:var(--radius-klein); background:var(--karte); color:var(--fg); font:inherit; font-weight:400; }
 input:hover, select:hover, textarea:hover { border-color:var(--akzent); }
-input[type="checkbox"], input[type="radio"] { width:auto; margin-right:.4rem; vertical-align:-2px; }
-label.schalter { color:var(--fg); }
+input[readonly] { background:var(--flaeche); border-style:dashed; }
+input::placeholder { color:var(--gedaempft); opacity:.8; }
+input[type="checkbox"], input[type="radio"] { width:1.1rem; height:1.1rem; min-height:0; margin:0 .45rem 0 0; vertical-align:-.2em; accent-color:var(--akzent); }
+label.schalter { font-weight:450; }
 .einheit { color:var(--gedaempft); font-weight:400; }
+.wahl { display:flex; flex-wrap:wrap; gap:.3rem 1.2rem; }
+.wahl label { margin:0; font-weight:450; }
 
-button {
-  background:var(--akzent); color:#fff; border:1px solid transparent; border-radius:6px;
-  padding:.45rem 1rem; font:inherit; font-weight:500; cursor:pointer;
-}
-button:hover { filter:brightness(1.12); }
-@media (prefers-color-scheme: dark) { button { color:#0b1a22; } }
-button.gefahr { background:var(--fehler); }
+button, a.knopf { display:inline-flex; align-items:center; justify-content:center; min-height:2.6rem; background:var(--akzent); color:var(--auf-akzent); border:1px solid transparent; border-radius:var(--radius-klein); padding:.45rem 1.1rem; font:inherit; font-weight:620; cursor:pointer; text-decoration:none; }
+button:hover, a.knopf:hover { filter:brightness(1.1); }
+button.leise, a.knopf.leise { background:var(--karte); color:var(--akzent-text); border-color:var(--rand-stark); }
+button.leise:hover, a.knopf.leise:hover { background:var(--akzent-hell); filter:none; }
+button.gefahr { background:var(--karte); color:var(--fehler); border-color:var(--fehler); }
+button.gefahr:hover { background:var(--fehler-bg); filter:none; }
+button[disabled] { opacity:.55; cursor:default; }
 
 /* Aktionen in Tabellen und Zeilen: als Link gesetzt, aber einheitlich gestaltet –
    egal ob es technisch ein <a> oder ein <button> in einem Formular ist. */
-.aktion, a.aktion, button.aktion {
-  display:inline-block; background:none; border:0; padding:.1rem .15rem; margin:0;
-  color:var(--akzent-text); font:inherit; font-weight:500; text-decoration:none;
-  border-bottom:1px solid transparent; cursor:pointer; border-radius:0;
-}
-.aktion:hover, a.aktion:hover, button.aktion:hover { border-bottom-color:currentColor; filter:none; background:none; }
-.aktion.gefahr, button.aktion.gefahr { background:none; color:var(--fehler); }
-.aktionen { display:inline-flex; gap:.7rem; align-items:baseline; flex-wrap:wrap; }
+.aktion, a.aktion, button.aktion { display:inline-block; min-height:0; background:none; border:0; padding:.15rem .2rem; margin:0; color:var(--akzent-text); font:inherit; font-weight:600; text-decoration:none; cursor:pointer; border-radius:4px; }
+.aktion:hover, a.aktion:hover, button.aktion:hover { text-decoration:underline; filter:none; background:none; }
+.aktion.gefahr, button.aktion.gefahr { color:var(--fehler); }
+.aktionen { display:inline-flex; gap:.7rem; align-items:center; flex-wrap:wrap; }
 form.inline { display:inline; margin:0; }
+/* Die Rolle „lesend“ sieht alle Angaben, aber keine Schaltflächen, die nur abgelehnt würden. */
+.nur-lesen main form[method="post"] button { display:none; }
 
 /* ---------- Tabellen ---------- */
-table { width:100%; border-collapse:collapse; background:var(--karte); font-size:.94rem; }
-th, td { text-align:left; padding:.5rem .6rem; border-bottom:1px solid var(--rand); vertical-align:top; }
-thead th, table tr:first-child th {
-  font-size:.78rem; letter-spacing:.05em; text-transform:uppercase; color:var(--gedaempft);
-  font-weight:650; border-bottom:1px solid var(--rand-stark); white-space:nowrap;
-}
-tbody tr:hover { background:var(--akzent-hell); }
+.tabelle { overflow-x:auto; margin-bottom:1rem; }
+table { width:100%; border-collapse:collapse; font-size:.95rem; }
+th, td { text-align:left; padding:.65rem .7rem; border-bottom:1px solid var(--rand); vertical-align:middle; }
+thead th, table tr:first-child th { font-size:.84rem; color:var(--gedaempft); font-weight:650; border-bottom:2px solid var(--rand); white-space:nowrap; }
+tr:hover td { background:var(--flaeche); }
 tr:last-child td { border-bottom:0; }
-td.rechts, th.rechts { text-align:right; }
-.leer { color:var(--gedaempft); font-style:italic; padding:.5rem .1rem; }
+td label { margin:0; font-weight:450; }
+td.rechts, th.rechts { text-align:right; font-variant-numeric:tabular-nums; }
+.leer { color:var(--gedaempft); }
+td.leer { padding:1rem .7rem; }
+.ueberfaellig { color:var(--fehler); font-weight:650; }
+pre { max-width:26rem; overflow-x:auto; font-size:.8rem; }
+
+/* Eckdaten als Paare aus Bezeichnung und Wert */
+.daten { display:grid; grid-template-columns:max-content 1fr; gap:.5rem 1.4rem; margin:0 0 1rem; }
+.daten dt { color:var(--gedaempft); }
+.daten dd { margin:0; font-weight:550; overflow-wrap:anywhere; }
+.pin-gross { font:700 1.35rem/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing:.12em; }
 
 /* ---------- Meldungen und Marken ---------- */
-.flash { padding:.6rem .9rem; border-radius:var(--radius); margin-bottom:1rem; border:1px solid transparent; }
+.flash, main p.fehler { padding:.75rem 1rem; border-radius:var(--radius-klein); margin-bottom:1.1rem; border:1px solid transparent; border-left-width:5px; }
 .flash.ok { background:var(--ok-bg); color:var(--ok); border-color:var(--ok); }
-.flash.fehler { background:var(--fehler-bg); color:var(--fehler); border-color:var(--fehler); }
+.flash.warn { background:var(--warn-bg); color:var(--warn); border-color:var(--warn); }
+.flash.fehler, main p.fehler { background:var(--fehler-bg); color:var(--fehler); border-color:var(--fehler); }
 .fehler { color:var(--fehler); }
-.small { font-size:.88rem; color:var(--gedaempft); }
-.badge { display:inline-block; padding:.1rem .55rem; border-radius:999px; font-size:.78rem; border:1px solid var(--rand-stark); color:var(--gedaempft); background:var(--bg); }
-.badge.ja { border-color:var(--ok); color:var(--ok); background:var(--ok-bg); }
-.badge.nein { border-color:var(--rand-stark); }
-code { font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-size:.9em; background:var(--bg); padding:.1rem .35rem; border-radius:4px; border:1px solid var(--rand); }
+.small { font-size:.9rem; color:var(--gedaempft); max-width:80ch; }
+.badge { display:inline-block; padding:.12rem .65rem; border-radius:999px; font-size:.82rem; font-weight:600; white-space:nowrap; border:1px solid var(--rand); color:var(--gedaempft); background:var(--flaeche); }
+.badge.ja { border-color:transparent; color:var(--ok); background:var(--ok-bg); }
+.badge.warn { border-color:transparent; color:var(--warn); background:var(--warn-bg); }
+.badge.schlecht { border-color:transparent; color:var(--fehler); background:var(--fehler-bg); }
+code { font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-size:.9em; background:var(--flaeche); padding:.1rem .35rem; border-radius:4px; border:1px solid var(--rand); overflow-wrap:anywhere; }
 
-/* ---------- Kacheln (Dashboard) ---------- */
-.kacheln { display:grid; grid-template-columns:repeat(auto-fit, minmax(200px,1fr)); gap:1rem; }
-.kachel { display:block; padding:1rem; background:var(--karte); border:1px solid var(--rand); border-radius:var(--radius); text-decoration:none; color:inherit; box-shadow:var(--schatten); }
+/* ---------- Übersicht ---------- */
+.kacheln { display:grid; grid-template-columns:repeat(auto-fit, minmax(210px,1fr)); gap:1rem; margin-bottom:1.25rem; }
+.kachel { display:block; padding:1.1rem 1.25rem; background:var(--karte); border:1px solid var(--rand); border-radius:var(--radius); text-decoration:none; color:inherit; box-shadow:var(--schatten); }
 .kachel:hover { border-color:var(--akzent); }
-.kachel .zahl { display:block; font-size:2rem; font-weight:700; color:var(--akzent-text); line-height:1.2; }
+.kachel .zahl { display:block; font-size:2.1rem; font-weight:750; color:var(--akzent-text); line-height:1.2; }
+.kachel .zusatz { display:block; color:var(--gedaempft); font-size:.88rem; }
+.spalten { display:grid; grid-template-columns:minmax(0, 2fr) minmax(260px, 1fr); gap:1.25rem; align-items:start; }
+.aufgaben { list-style:none; margin:0; padding:0; }
+.aufgaben li + li { border-top:1px solid var(--rand); }
+.aufgaben a { display:flex; gap:.8rem; align-items:center; padding:.75rem .1rem; text-decoration:none; color:var(--fg); }
+.aufgaben a:hover { color:var(--akzent-text); text-decoration:underline; }
+.aufgaben .anzahl { min-width:2rem; text-align:center; font-weight:700; border-radius:999px; padding:.1rem .5rem; background:var(--warn-bg); color:var(--warn); }
+.aufgaben .dringend .anzahl { background:var(--fehler-bg); color:var(--fehler); }
+.schnell { display:flex; flex-direction:column; gap:.6rem; }
 
 /* ---------- Belegungsplan ---------- */
-.kalender { display:grid; grid-template-columns:repeat(7, 1fr); gap:2px; overflow-x:auto; }
-.kalender .tag { display:flex; flex-direction:column; gap:2px; min-width:120px; }
-.kalender .kopf { font-weight:650; padding:.3rem; text-align:center; font-size:.88rem; }
-.kalender .zelle { display:block; min-height:2.2rem; padding:.25rem .35rem; font-size:.85rem; border:1px solid var(--rand); background:var(--karte); text-decoration:none; color:inherit; border-radius:4px; }
-.kalender .frei { background:var(--bg); color:var(--gedaempft); }
+.kalender { display:grid; grid-template-columns:repeat(7, minmax(128px, 1fr)); gap:.35rem; overflow-x:auto; padding-bottom:.3rem; }
+.kalender .tag { display:flex; flex-direction:column; gap:.25rem; }
+.kalender .kopf { font-weight:650; padding:.35rem; text-align:center; font-size:.9rem; border-radius:var(--radius-klein); }
+.kalender .tag.heute .kopf { background:var(--sonne); color:#2b1c00; }
+.kalender .zelle { display:flex; gap:.35rem; align-items:center; min-height:2.3rem; padding:.3rem .5rem; font-size:.86rem; border:1px solid var(--rand); background:var(--karte); text-decoration:none; color:inherit; border-radius:var(--radius-klein); overflow-wrap:anywhere; }
+.kalender .zelle .zeit { font-variant-numeric:tabular-nums; font-weight:650; }
+.kalender .frei { color:var(--gedaempft); }
 .kalender .frei:hover { background:var(--akzent-hell); color:var(--akzent-text); border-color:var(--akzent); }
-.kalender .belegt { background:var(--akzent-hell); color:var(--akzent-text); border-color:var(--akzent); }
-.kalender .sperre { background:var(--warn-bg); color:var(--warn); border-color:var(--warn); display:flex; justify-content:space-between; align-items:center; gap:.3rem; }
-.kalender .sperre form.inline { margin:0; }
-.kalender .storno { opacity:.5; text-decoration:line-through; }
-.kalender .leer { color:var(--gedaempft); background:transparent; border-style:dashed; text-align:center; }
+.kalender .vergangen { background:transparent; border-color:transparent; color:var(--gedaempft); }
+.kalender .belegt { background:var(--akzent-hell); color:var(--akzent-text); border-color:var(--akzent); border-left-width:4px; font-weight:550; }
+.kalender .belegt:hover { text-decoration:underline; }
+.kalender .folge { border-style:dashed; border-left-width:4px; font-weight:400; }
+.kalender .ausserhalb { background:var(--fehler-bg); color:var(--fehler); border-color:var(--fehler); }
+.kalender .sperre { background:var(--warn-bg); color:var(--warn); border-color:var(--warn); justify-content:space-between; }
+.kalender .sperre button.aktion { color:var(--warn); font-size:1.15rem; line-height:1; padding:.15rem .4rem; }
+.kalender .leer { background:transparent; border-style:dashed; justify-content:center; padding:.3rem; }
+.plan-kopf { display:flex; flex-wrap:wrap; gap:1rem 2rem; align-items:end; }
+.wochenwahl { display:flex; gap:.4rem; align-items:center; }
+.legende { display:flex; flex-wrap:wrap; gap:.4rem 1.2rem; font-size:.88rem; color:var(--gedaempft); margin:0 0 1rem; }
+.legende span::before { content:""; display:inline-block; width:.85rem; height:.85rem; margin-right:.4rem; border-radius:4px; vertical-align:-.1em; border:1px solid var(--rand-stark); background:var(--karte); }
+.legende .l-belegt::before { background:var(--akzent-hell); border-color:var(--akzent); }
+.legende .l-sperre::before { background:var(--warn-bg); border-color:var(--warn); }
 /* Feldauswahl im Wochenplan: Häkchen nebeneinander, umbrechend bei vielen Feldern. */
-.feldauswahl { display:flex; flex-wrap:wrap; gap:.25rem 1rem; margin:0; padding:0; border:0; }
-.feldauswahl legend { width:100%; padding-bottom:.25rem; }
-.feldauswahl label { margin:0; color:var(--fg); }
+.feldauswahl { display:flex; flex-wrap:wrap; gap:.35rem 1.1rem; margin:0; padding:0; border:0; align-items:center; }
+.feldauswahl legend { float:none; padding-bottom:.35rem; font-size:.92rem; }
+.feldauswahl label { margin:0; font-weight:450; }
 
-.zeile { display:flex; gap:1rem; flex-wrap:wrap; align-items:start; }
-.zeile > * { flex:1; min-width:160px; }
+.zeile { display:flex; gap:1.25rem; flex-wrap:wrap; align-items:start; }
+.zeile > * { flex:1; min-width:180px; }
+.zeile > .karte { min-width:min(100%, 320px); }
 /* Schaltflächen wachsen nicht mit: sonst zieht flex:1 sie über die volle Zeilenhöhe. */
-.zeile > button, .werkzeuge > button { flex:0 0 auto; align-self:end; }
+.zeile > button, .zeile > a.knopf, .zeile > a.aktion, .werkzeuge > button { flex:0 0 auto; min-width:0; align-self:end; }
+form.zeile > label, form.zeile > button, form.zeile > a { margin-bottom:0; }
 .werkzeuge { display:flex; gap:1rem; align-items:end; flex-wrap:wrap; }
 .werkzeuge label { margin-bottom:0; }
-.karte.werkzeuge { margin-bottom:1.1rem; }
+.trenner { margin-top:1.2rem; padding-top:1.2rem; border-top:1px solid var(--rand); }
+.betrag-gross { font-size:1.35rem; font-variant-numeric:tabular-nums; }
 .rechts { text-align:right; }
+.anmeldung { max-width:420px; margin:8vh auto 0; }
 
+@media (max-width:860px) { .spalten { grid-template-columns:1fr; } }
 @media (max-width:640px) {
   .topzeile { flex-wrap:wrap; gap:.6rem; }
-  .abmelden { margin-left:0; width:100%; }
   .hauptnav { order:3; width:100%; }
-  table { font-size:.88rem; }
+  main { padding:0 .9rem 2rem; }
+  .karte { padding:1rem; }
+  .daten { grid-template-columns:1fr; gap:.1rem; }
+  .daten dd { margin-bottom:.6rem; }
+  .seitenkopf .aktionen { margin-left:0; }
 }
+@media (prefers-reduced-motion:no-preference) { button, a, input, select { transition:background-color .12s, border-color .12s; } }
 
 /* ---------- Postausgang (Testsystem) ---------- */
 /* Die Mails sind reiner Text: Zeilenumbrüche und Leerzeilen so zeigen, wie ein Mailprogramm sie
@@ -188,5 +227,9 @@ code { font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-size:.9e
 .mail h1 { font-size:1.25rem; }
 .mail-kopf { margin-bottom:1rem; }
 .mail-kopf th { width:6rem; text-align:left; color:var(--gedaempft); font-weight:500; }
-.mail-text { white-space:pre-wrap; overflow-wrap:anywhere; max-width:72ch; padding:1rem 1.1rem; border:1px solid var(--rand); border-radius:6px; background:var(--bg); line-height:1.5; margin-bottom:1rem; }
+.mail-text { white-space:pre-wrap; overflow-wrap:anywhere; max-width:72ch; padding:1rem 1.1rem; border:1px solid var(--rand); border-radius:var(--radius-klein); background:var(--flaeche); line-height:1.5; margin-bottom:1rem; }
 .mail-anhaenge { margin:0 0 1rem; padding-left:1.2rem; }
+
+/* Hilfetext innerhalb einer Beschriftung und Nummern in Tabellen */
+label small, label .small, label .einheit { font-weight:400; }
+.tabelle td:first-child a { white-space:nowrap; }

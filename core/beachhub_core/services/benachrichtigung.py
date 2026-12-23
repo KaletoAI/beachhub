@@ -148,6 +148,7 @@ def rechnung(db: Session, r: Rechnung) -> None:
         if kaufbeleg
         else f"Rechnung {r.nummer}"
     )
+    online, guthaben = rechnungen.zahlungsaufteilung(db, r)
     mail.sende(
         r.kunde.email,
         betreff,
@@ -155,8 +156,8 @@ def rechnung(db: Session, r: Rechnung) -> None:
             "rechnung",
             r=r,
             offen=rechnungen.offener_betrag(db, r),
-            guthaben=(guthaben := rechnungen.verrechnetes_guthaben(db, r)),
-            online=rechnungen.verrechnet(db, r) - guthaben,
+            guthaben=guthaben,
+            online=online,
             gutschrift=Decimal(str(gutschrift)),
             kaufbeleg=kaufbeleg,
         ),

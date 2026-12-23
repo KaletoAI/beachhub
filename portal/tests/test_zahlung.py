@@ -166,6 +166,6 @@ def test_fake_zahlung_mit_kaputtem_ziel_leitet_sicher(client: TestClient) -> Non
 def test_zurueck_fuehrt_zur_warteseite(client: TestClient) -> None:
     aid = uuid.uuid4()
     r = client.get(f"/zahlung/zurueck?anfrage={aid}", follow_redirects=False)
-    assert r.headers["location"] == f"/anfrage/{aid}"
+    assert r.headers["location"] == f"/anfrage/{aid}?zurueck=1"
     r = client.get("/zahlung/zurueck?anfrage=quatsch", follow_redirects=False)
     assert r.headers["location"] == "/buchungen"

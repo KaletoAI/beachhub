@@ -1,35 +1,40 @@
 {% extends "base.html" %}{% block title %}Kunden{% endblock %}
 {% block content %}
-<h1>Kunden</h1>
-{% if fehler %}<p class="fehler">{{ fehler }}</p>{% endif %}
+<div class="seitenkopf"><h1>Kunden</h1>{% if admin.rolle == "admin" %}<span class="aktionen"><a class="knopf" href="#neu">Neuer Kunde</a></span>{% endif %}</div>
+{% if fehler %}<p class="fehler" role="alert">{{ fehler }}</p>{% endif %}
 <form method="get" action="/admin/kunden" class="karte zeile">
-  <label>Suche <input name="q" value="{{ q }}" placeholder="Name oder E-Mail"></label>
+  <label>Suche <input type="search" name="q" value="{{ q }}" placeholder="Name oder E-Mail"></label>
   <button>Suchen</button>
 </form>
 <div class="karte">
-<table>
-  <tr><th>Name</th><th>E-Mail</th><th>Mitglied bis</th><th>Rechnungskunde</th><th>Guthaben</th><th></th></tr>
+<div class="tabelle"><table>
+  <tr><th>Name</th><th>E-Mail</th><th>Mitglied bis</th><th>Rechnungskunde</th><th class="rechts">Guthaben</th><th></th></tr>
   {% for k in kunden %}<tr>
-    <td>{{ k.name }}</td>
+    <td><a class="aktion" href="/admin/kunden/{{ k.id }}">{{ k.name }}</a></td>
     <td>{{ k.email }}</td>
     <td>{{ k.mitglied_bis|datum if k.mitglied_bis else "–" }}</td>
-    <td>{{ "ja" if k.rechnungskunde else "" }}</td>
-    <td>{{ k.guthaben|euro }}</td>
+    <td>{% if k.rechnungskunde %}<span class="badge ja">ja</span>{% endif %}</td>
+    <td class="rechts">{{ k.guthaben|euro }}</td>
     <td><a class="aktion" href="/admin/kunden/{{ k.id }}">öffnen</a></td>
-  </tr>{% endfor %}
-</table>
+  </tr>{% else %}
+    <tr><td colspan="6" class="leer">{{ "Kein Kunde passt zu dieser Suche." if q else "Noch keine Kunden." }}</td></tr>
+  {% endfor %}
+</table></div>
+{% if gekuerzt %}<p class="small">Es werden nur die ersten {{ kunden|length }} Kunden angezeigt. Bitte die Suche eingrenzen.</p>{% endif %}
 </div>
-<div class="karte schmal">
+<div class="karte schmal" id="neu">
 <h2>Neuer Kunde</h2>
 <p class="small">Neue Kunden sind Nicht-Mitglieder. Eine Mitgliedschaft schalten Sie auf der Kundenseite frei.</p>
 <form method="post" action="/admin/kunden">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-  <label>Name <input name="name" required></label>
-  <label>E-Mail <input name="email" type="email" required></label>
-  <label><input type="checkbox" name="rechnungskunde" value="1"> Rechnungskunde – bucht nicht online, Buchungen legen Sie an</label>
-  <label>Straße <input name="adresse_strasse"></label>
-  <label>PLZ <input name="adresse_plz"></label>
-  <label>Ort <input name="adresse_ort"></label>
+  <label>Name <input name="name" value="{{ werte.get('name', '') }}" required></label>
+  <label>E-Mail <input name="email" type="email" value="{{ werte.get('email', '') }}" required></label>
+  <label class="schalter"><input type="checkbox" name="rechnungskunde" value="1" {% if werte.get("rechnungskunde") == "1" %}checked{% endif %}> Rechnungskunde – bucht nicht online, Buchungen legen Sie an</label>
+  <label>Straße <input name="adresse_strasse" value="{{ werte.get('adresse_strasse', '') }}"></label>
+  <div class="zeile">
+  <label>PLZ <input name="adresse_plz" maxlength="10" value="{{ werte.get('adresse_plz', '') }}"></label>
+  <label>Ort <input name="adresse_ort" value="{{ werte.get('adresse_ort', '') }}"></label>
+  </div>
   <button>Kunde anlegen</button>
 </form>
 </div>

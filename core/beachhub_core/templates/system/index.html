@@ -15,7 +15,7 @@
   <h2>Uhr</h2>
   <p>Aktuelles Datum: {{ heute|datum }}{% if override %} (überschrieben){% endif %}</p>
   {% if produktion %}
-  <p class="fehler">Uhr-Override ist im Produktivbetrieb deaktiviert</p>
+  <p class="small">Das Datum lässt sich nur im Testsystem überschreiben.</p>
   {% else %}
   <form method="post" action="/admin/system/uhr" class="zeile">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -25,25 +25,26 @@
   <form method="post" action="/admin/system/uhr">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <input type="hidden" name="datum" value="">
-    <button type="submit">Uhr zurücksetzen (Leeren)</button>
+    <button type="submit" class="leise">Echtes Datum verwenden</button>
   </form>
   {% endif %}
 </div>
 
 <div class="karte">
-  <h2>Lesestand</h2>
-  <table>
-    <tr><th>Dokument</th><th>Version</th><th>Signiert am</th><th>Geändert</th></tr>
+  <h2>Daten für Portal und Halle</h2>
+  <p class="small">Das Portal und die Halle arbeiten mit signierten Kopien („Lesestand“). Sie entstehen nach jeder Änderung von selbst; der Knopf ist nur für Störungen gedacht.</p>
+  <div class="tabelle"><table>
+    <tr><th>Dokument</th><th>Version</th><th>Signiert am</th><th>Änderung offen</th></tr>
     {% for v in versionen %}<tr>
       <td>{{ v.dokument }}</td>
       <td>{{ v.version }}</td>
       <td>{{ v.signiert_am|lokal if v.signiert_am else "–" }}</td>
       <td>{{ "ja" if v.geaendert else "nein" }}</td>
     </tr>{% endfor %}
-  </table>
+  </table></div>
   <form method="post" action="/admin/system/lesestand">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <label><input type="checkbox" name="alle" value="1"> Belegung und Tarife auch ohne Änderung neu erzeugen</label>
+    <label class="schalter"><input type="checkbox" name="alle" value="1"> Belegung und Tarife auch ohne Änderung neu erzeugen</label>
     <button>Lesestand jetzt erzeugen</button>
   </form>
 </div>

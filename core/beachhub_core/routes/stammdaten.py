@@ -1,10 +1,13 @@
 import uuid
+from collections.abc import Mapping
+from datetime import date, time, timedelta
 from decimal import Decimal, InvalidOperation
 
+from beachhub_shared.zeit import kombiniere
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
-from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy import func, select
+from sqlalchemy.exc import DataError, IntegrityError
 from sqlalchemy.orm import Session
 
 from beachhub_core import auth, clock
@@ -13,6 +16,7 @@ from beachhub_core.models import (
     AdminUser,
     Ausnahmetag,
     Betriebszeit,
+    Buchung,
     Feld,
     FeldRaster,
     Kundengruppe,
@@ -39,7 +43,14 @@ router = APIRouter()
 # fehlerhafte/​leere Formularwerte (ValueError aus routes._form), ungültige Decimal-Literale
 # (InvalidOperation, wird von t_betrag zwar schon in ValueError gewandelt, hier zur Sicherheit
 # trotzdem mitgefangen) sowie DB-Constraint-Verletzungen (IntegrityError, z. B. doppelter Name).
-FORM_FEHLER = (StammdatenFehler, GruppenFehler, ValueError, InvalidOperation, IntegrityError)
+FORM_FEHLER = (
+    StammdatenFehler,
+    GruppenFehler,
+    ValueError,
+    InvalidOperation,
+    IntegrityError,
+    DataError,
+)
 
 
 def _redirect(url: str, text: str, art: str = "ok") -> RedirectResponse:
@@ -237,10 +248,43 @@ def ausnahmetage(
     request: Request,
     admin: AdminUser = Depends(auth.aktueller_admin),
     db: Session = Depends(get_db),
+) -> HTMLResponse:
+    return _ausnahmetage(request, admin, db)
+
+
+def _ausnahmetage(
+    request: Request,
+    admin: AdminUser,
+    db: Session,
     fehler: str | None = None,
+    werte: dict[str, str] | None = None,
 ) -> HTMLResponse:
     liste = db.scalars(select(Ausnahmetag).order_by(Ausnahmetag.datum)).all()
-    return render(request, "stammdaten/ausnahmetage.html", admin=admin, tage=liste, fehler=fehler)
+    return render(
+        request,
+        "stammdaten/ausnahmetage.html",
+        admin=admin,
+        tage=liste,
+        fehler=fehler,
+        werte=werte or {},
+        heute=clock.today(db),
+    )
+
+
+def _betroffen(db: Session, datum: date) -> int:
+    """Aktive Buchungen an einem Tag – sie bleiben beim Schließen des Tages bestehen."""
+    von, bis = kombiniere(datum, time(0)), kombiniere(datum + timedelta(days=1), time(0))
+    return (
+        db.scalar(
+            select(func.count(Buchung.id)).where(
+                Buchung.status.in_(Buchung.AKTIVE_STATUS),
+                Buchung.beginn >= von,
+                Buchung.beginn < bis,
+                Buchung.ende > clock.now(db),
+            )
+        )
+        or 0
+    )
 
 
 @router.post("/ausnahmetage", response_model=None)
@@ -255,7 +299,7 @@ def ausnahmetag_anlegen(
     db: Session = Depends(get_db),
 ) -> HTMLResponse | RedirectResponse:
     try:
-        stammdaten.ausnahmetag_anlegen(
+        a = stammdaten.ausnahmetag_anlegen(
             db,
             admin_user_id=admin.id,
             datum=pflicht(t_datum(datum), "Datum"),
@@ -267,8 +311,28 @@ def ausnahmetag_anlegen(
         db.commit()
     except FORM_FEHLER as e:
         db.rollback()
-        return ausnahmetage(request, admin, db, fehler=fehlertext(e))
-    return _redirect("/admin/ausnahmetage", "Ausnahmetag angelegt")
+        return _ausnahmetage(
+            request,
+            admin,
+            db,
+            fehler=fehlertext(e),
+            werte={
+                "datum": datum,
+                "geschlossen": geschlossen,
+                "oeffnet": oeffnet,
+                "schliesst": schliesst,
+                "grund": grund,
+            },
+        )
+    text = "Ausnahmetag angelegt."
+    anzahl = _betroffen(db, a.datum)
+    if anzahl:
+        text += (
+            f" Achtung: An diesem Tag {'bestehen' if anzahl > 1 else 'besteht'} {anzahl} "
+            f"Buchung{'en' if anzahl > 1 else ''} weiter. Bitte im Belegungsplan prüfen und bei "
+            "Bedarf stornieren."
+        )
+    return _redirect("/admin/ausnahmetage", text, "warn" if anzahl else "ok")
 
 
 @router.post("/ausnahmetage/{tag_id}/loeschen")
@@ -320,7 +384,7 @@ def kundengruppe_aendern(
             db,
             g,
             name=name,
-            ust_satz=pflicht(t_betrag(ust_satz), "Steuersatz"),
+            ust_satz=pflicht(t_betrag(ust_satz, "Steuersatz"), "Steuersatz"),
             admin_user_id=admin.id,
         )
         db.commit()
@@ -331,10 +395,40 @@ def kundengruppe_aendern(
 
 
 # ---- Tarife ----
-def _tarif_ctx(db: Session) -> dict[str, object]:
+def _tarif_werte(t: Tarif) -> dict[str, str]:
+    """Ein bestehender Tarif in der Schreibweise des Formulars."""
+
+    def zeit(v: time | None) -> str:
+        return f"{v:%H:%M}" if v else ""
+
+    return {
+        "name": t.name,
+        "preis": f"{t.preis:.2f}".replace(".", ","),
+        "feld_id": str(t.feld_id or ""),
+        "wochentag": "" if t.wochentag is None else str(t.wochentag),
+        "uhrzeit_von": zeit(t.uhrzeit_von),
+        "uhrzeit_bis": zeit(t.uhrzeit_bis),
+        "kundengruppe_id": str(t.kundengruppe_id or ""),
+        "gueltig_von": t.gueltig_von.isoformat() if t.gueltig_von else "",
+        "gueltig_bis": t.gueltig_bis.isoformat() if t.gueltig_bis else "",
+        "aktiv": "1" if t.aktiv else "",
+    }
+
+
+async def _formular(request: Request) -> dict[str, str]:
+    return {k: str(v) for k, v in (await request.form()).items()}
+
+
+def _tarif_ctx(
+    db: Session, werte: Mapping[str, str] | None = None, bearbeiten: Tarif | None = None
+) -> dict[str, object]:
+    if werte is None:
+        werte = _tarif_werte(bearbeiten) if bearbeiten else {}
     felder = db.scalars(select(Feld).order_by(Feld.reihenfolge)).all()
     gruppen = kundengruppen.beide(db)
     return {
+        "werte": werte,
+        "bearbeiten": bearbeiten,
         "tarife": db.scalars(select(Tarif).order_by(Tarif.aktiv.desc(), Tarif.name)).all(),
         "felder": felder,
         "gruppen": gruppen,
@@ -346,10 +440,16 @@ def _tarif_ctx(db: Session) -> dict[str, object]:
 @router.get("/tarife", response_class=HTMLResponse)
 def tarife(
     request: Request,
+    bearbeiten: str = "",
     admin: AdminUser = Depends(auth.aktueller_admin),
     db: Session = Depends(get_db),
 ) -> HTMLResponse:
-    return render(request, "stammdaten/tarife.html", admin=admin, **_tarif_ctx(db))
+    try:
+        tarif_id = t_uuid(bearbeiten)
+    except ValueError:
+        tarif_id = None
+    t = db.get(Tarif, tarif_id) if tarif_id else None
+    return render(request, "stammdaten/tarife.html", admin=admin, **_tarif_ctx(db, bearbeiten=t))
 
 
 @router.post("/tarife", response_model=None)
@@ -364,6 +464,7 @@ def tarif_anlegen(
     kundengruppe_id: str = Form(""),
     gueltig_von: str = Form(""),
     gueltig_bis: str = Form(""),
+    formular: dict[str, str] = Depends(_formular),
     admin: AdminUser = Depends(auth.nur_admin_rolle),
     db: Session = Depends(get_db),
 ) -> HTMLResponse | RedirectResponse:
@@ -385,7 +486,11 @@ def tarif_anlegen(
     except FORM_FEHLER as e:
         db.rollback()
         return render(
-            request, "stammdaten/tarife.html", admin=admin, fehler=fehlertext(e), **_tarif_ctx(db)
+            request,
+            "stammdaten/tarife.html",
+            admin=admin,
+            fehler=fehlertext(e),
+            **_tarif_ctx(db, werte=formular),
         )
     return _redirect("/admin/tarife", "Tarif angelegt")
 
@@ -404,6 +509,7 @@ def tarif_aendern(
     gueltig_von: str = Form(""),
     gueltig_bis: str = Form(""),
     aktiv: str = Form(""),
+    formular: dict[str, str] = Depends(_formular),
     admin: AdminUser = Depends(auth.nur_admin_rolle),
     db: Session = Depends(get_db),
 ) -> HTMLResponse | RedirectResponse:
@@ -430,7 +536,11 @@ def tarif_aendern(
     except FORM_FEHLER as e:
         db.rollback()
         return render(
-            request, "stammdaten/tarife.html", admin=admin, fehler=fehlertext(e), **_tarif_ctx(db)
+            request,
+            "stammdaten/tarife.html",
+            admin=admin,
+            fehler=fehlertext(e),
+            **_tarif_ctx(db, werte=formular, bearbeiten=t),
         )
     return _redirect("/admin/tarife", "Gespeichert")
 
@@ -454,7 +564,11 @@ def tarif_deaktivieren(
 
 # ---- Einstellungen (A-ADM-9) ----
 def _einstellungen(
-    request: Request, admin: AdminUser, db: Session, fehler: str | None = None
+    request: Request,
+    admin: AdminUser,
+    db: Session,
+    fehler: str | None = None,
+    eingaben: Mapping[str, str] | None = None,
 ) -> HTMLResponse:
     werte = {k: konfiguration.hole(db, k) for k in konfiguration.DEFAULTS}
     return render(
@@ -464,6 +578,7 @@ def _einstellungen(
         gruppen=konfiguration.gruppiert(werte),
         defaults=konfiguration.DEFAULTS,
         auswahl=konfiguration.AUSWAHL,
+        eingaben=eingaben or {},
         fehler=fehler,
         warnung=mitgliedschaft.abgleich_warnung(db, clock.today(db)),
     )
@@ -488,12 +603,20 @@ async def konfiguration_speichern(
     schluessel = ""
     try:
         for schluessel in konfiguration.DEFAULTS:
-            wert = str(form.get(schluessel, "")).strip()
-            if wert:
-                konfiguration.setze(db, schluessel, wert, admin_user_id=admin.id)
+            if schluessel not in form:
+                continue
+            # Ein geleertes Feld stellt den Vorgabewert wieder her – so sagt es die Seite.
+            wert = str(form[schluessel]).strip() or konfiguration.DEFAULTS[schluessel][1]
+            konfiguration.setze(db, schluessel, wert, admin_user_id=admin.id)
         db.commit()
     except FORM_FEHLER as e:
         db.rollback()
         name = konfiguration.BESCHREIBUNGEN[schluessel].name
-        return _einstellungen(request, admin, db, fehler=f"{name}: {fehlertext(e)}")
+        return _einstellungen(
+            request,
+            admin,
+            db,
+            fehler=f"{name}: {fehlertext(e)}",
+            eingaben={k: str(v) for k, v in form.items()},
+        )
     return _redirect("/admin/konfiguration", "Einstellungen gespeichert")

@@ -1,8 +1,8 @@
 {% extends "base.html" %}{% block title %}{{ feld.name }}{% endblock %}
 {% block content %}
+<a class="zurueck" href="/admin/felder">‹ alle Felder</a>
 <h1>{{ feld.name }}</h1>
-<p class="hinweis"><a class="aktion" href="/admin/felder">« Alle Felder</a></p>
-{% if fehler %}<p class="fehler">{{ fehler }}</p>{% endif %}
+{% if fehler %}<p class="fehler" role="alert">{{ fehler }}</p>{% endif %}
 <div class="zeile">
 <form method="post" action="/admin/felder/{{ feld.id }}" class="karte">
   <h2>Feld</h2>
@@ -15,19 +15,19 @@
 <div class="karte">
   <h2>Buchungsraster</h2>
   <p class="hinweis">Legt fest, in welchen Zeiteinheiten dieses Feld gebucht wird. Ein Raster ohne Wochentag gilt für alle Tage, an denen kein eigenes Raster hinterlegt ist.</p>
-  <table>
+  <div class="tabelle"><table>
     <thead><tr><th>Wochentag</th><th>Modus</th><th>Slots</th><th class="rechts"></th></tr></thead>
     <tbody>
     {% for r in feld.raster %}<tr>
       <td>{{ wochentage[r.wochentag] if r.wochentag is not none else "alle" }}</td>
       <td>{{ "feste Slot-Dauer" if r.modus == "dauer" else "feste Zeitfenster" }}</td>
       <td>{% if r.modus == "dauer" %}{{ r.slot_minuten }} min{% else %}{% for f in r.fenster_json %}{{ f[0] }}–{{ f[1] }}{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}</td>
-      <td class="rechts"><form method="post" action="/admin/felder/{{ feld.id }}/raster/{{ r.id }}/loeschen" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="aktion gefahr">löschen</button></form></td>
+      <td class="rechts"><form method="post" action="/admin/felder/{{ feld.id }}/raster/{{ r.id }}/loeschen" class="inline" data-bestaetigen="Dieses Raster löschen?"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="aktion gefahr">löschen</button></form></td>
     </tr>{% else %}
       <tr><td colspan="4" class="leer">Noch kein Raster gesetzt – das Feld ist dadurch nicht buchbar.</td></tr>
     {% endfor %}
     </tbody>
-  </table>
+  </table></div>
   <form method="post" action="/admin/felder/{{ feld.id }}/raster">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <fieldset>
@@ -37,7 +37,7 @@
       <label>Slot-Dauer <span class="einheit">(Minuten, bei fester Slot-Dauer)</span> <input name="slot_minuten" type="number" placeholder="60"></label>
       <label>Zeitfenster <span class="einheit">(bei festen Zeitfenstern)</span> <input name="fenster" placeholder="19:00-21:00, 21:00-23:00"></label>
     </fieldset>
-    <button>Raster setzen</button>
+    <button class="leise">Raster setzen</button>
   </form>
 </div>
 </div>

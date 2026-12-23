@@ -1,9 +1,9 @@
 {% extends "base.html" %}{% block title %}Kostenpflichtige Stornos{% endblock %}
 {% block content %}
 <h1>Kostenpflichtige Stornos</h1>
-<p class="hinweis">Stornierungen nach Ablauf der Frist, für die der Preis fällig bleibt. Über die Buchung können Sie jede davon aus Kulanz nachträglich kostenfrei stellen.</p>
+<p class="hinweis">Stornierungen nach Ablauf der Frist, für die der Preis fällig bleibt. Das neueste steht oben. Über die Buchung können Sie jede davon aus Kulanz nachträglich kostenfrei stellen.</p>
 <div class="karte">
-<table>
+<div class="tabelle"><table>
   <thead>
     <tr><th>Feld</th><th>Kunde</th><th>Zeitraum</th><th class="rechts">Preis</th><th>Storniert am</th><th>Grund</th><th class="rechts"></th></tr>
   </thead>
@@ -20,6 +20,6 @@
     <tr><td colspan="7" class="leer">Keine kostenpflichtigen Stornos.</td></tr>
   {% endfor %}
   </tbody>
-</table>
+</table></div>
 </div>
 {% endblock %}

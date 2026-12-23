@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
+from beachhub_shared.slots import zeitraum_ist_slotfolge
 from beachhub_shared.zeit import kombiniere
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -10,6 +11,7 @@ from sqlalchemy.orm import Session
 from beachhub_core.models import (
     Buchung,
     Dauerbuchung,
+    Feld,
     Kunde,
     Rechnung,
     Sperre,
@@ -25,6 +27,7 @@ from beachhub_core.services import (
     kundengruppen,
     pin,
     rechnungen,
+    slots_db,
     sperren,
     tarife,
 )
@@ -41,6 +44,8 @@ class Termin:
     ende: datetime
     kollisionen: list[Buchung | Sperre]
     preis: Decimal | None
+    # Warum sich der Termin nicht buchen lässt; leer, wenn nichts dagegen spricht.
+    hinweis: str = ""
 
 
 def _termine(wochentag: int, von: date, bis: date) -> list[date]:
@@ -66,9 +71,18 @@ def plane(
     kunde = db.get(Kunde, kunde_id)
     if kunde is None:
         raise DauerbuchungsFehler("kunde_unbekannt")
+    feld = db.get(Feld, feld_id)
     out: list[Termin] = []
     for d in _termine(wochentag, gueltig_von, gueltig_bis):
         b, e = kombiniere(d, start), kombiniere(d, ende)
+        slots = slots_db.tages_slots(db, feld, d) if feld is not None else []
+        hinweis = (
+            "geschlossen"
+            if not slots
+            else "passt nicht zu Raster oder Betriebszeit"
+            if not zeitraum_ist_slotfolge(b, e, slots)
+            else ""
+        )
         out.append(
             Termin(
                 datum=d,
@@ -82,6 +96,7 @@ def plane(
                     ende=e,
                     kundengruppe_id=kundengruppen.effektive_gruppe(db, kunde, d).id,
                 ),
+                hinweis=hinweis,
             )
         )
     return out

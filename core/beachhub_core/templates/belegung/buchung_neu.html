@@ -1,24 +1,25 @@
 {% extends "base.html" %}{% block title %}Neue Buchung{% endblock %}
 {% block content %}
+<a class="zurueck" href="/admin/belegung{% if feld %}?feld={{ feld.id }}&woche={{ beginn_roh[:10] }}{% endif %}">‹ zur Woche</a>
 <h1>Neue Buchung</h1>
-{% if fehler %}<p class="fehler">{{ fehler }}</p>{% endif %}
+{% if fehler %}<p class="fehler" role="alert">{{ fehler }}</p>{% endif %}
 {% if feld is none %}
-<p>Feld nicht gefunden.</p>
+<div class="karte schmal"><p>Dieses Feld gibt es nicht mehr. Bitte im Wochenplan eine freie Zeit wählen.</p></div>
 {% else %}
 <div class="karte schmal">
 <form method="post" action="/admin/belegung/buchung">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <input type="hidden" name="feld_id" value="{{ feld.id }}">
   <input type="hidden" name="beginn" value="{{ beginn_roh }}">
-  <label>Feld <input value="{{ feld.name }}" readonly></label>
-  <label>Beginn <input value="{{ beginn|lokal }}" readonly></label>
+  <dl class="daten"><dt>Feld</dt><dd>{{ feld.name }}</dd><dt>Beginn</dt><dd>{{ beginn|lokal }} Uhr</dd></dl>
   <label>Ende <select name="ende" required>
     {% for e in enden %}<option value="{{ iso_lokal(e) }}">{{ e|uhrzeit }}</option>{% endfor %}
   </select></label>
-  <label>Kunde <select name="kunde_id" required>
+  <label>Kunde <select name="kunde_id" required data-suche="Name oder E-Mail suchen">
     <option value="">bitte wählen</option>
     {% for k in kunden %}<option value="{{ k.id }}">{{ k.name }} ({{ k.email }})</option>{% endfor %}
   </select></label>
+  <p class="small">Noch nicht dabei? <a href="/admin/kunden#neu">Neuen Kunden anlegen</a></p>
   <label>Steuersatz (Prozent) <input name="ust_satz" value="{{ ust_vorgabe|wert }}" required></label>
   <p class="small">Vorbelegt mit dem Satz für Betreiberbuchungen aus den Einstellungen. Die Buchung bekommt sofort eine offene Rechnung.</p>
   <button>Buchen</button>

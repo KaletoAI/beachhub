@@ -270,6 +270,20 @@ docker compose logs -f app
 - **Rechnungskunden** buchen nicht online, solange `rechnungskunden_online_buchen` aus ist; ihre
   Buchungen legt der Betreiber an.
 
+### Bedienung im Admin-UI
+
+- Die **Übersicht** zeigt die heutigen Buchungen und unter „Zu erledigen“, was offen ist.
+- **Guthaben buchen** beim Kunden: Art wählen (Gutschrift, Abzug, Auszahlung) und den Betrag
+  immer positiv eingeben. Hat sich das Guthaben seit dem Öffnen der Seite geändert, wird nichts
+  gebucht und die Seite bittet um erneute Prüfung.
+- **Einstellungen:** Ein leeres Feld stellt die Vorgabe wieder her. Werte außerhalb des sinnvollen
+  Bereichs werden abgelehnt.
+- **Tarife** lassen sich über „Bearbeiten“ ändern; bestehende Buchungen behalten ihren Preis.
+- Stornieren, Sperren und Löschen fragen vor dem Ausführen nach.
+- Nach zu vielen Fehlversuchen sperrt die Anmeldung vorübergehend; erfolgreiche Anmeldungen zählen
+  nicht mit. Damit je Adresse gezählt wird, läuft uvicorn im Container hinter Caddy mit
+  `--proxy-headers`; der App-Port darf deshalb nur für Caddy erreichbar sein.
+
 ## 5a. Kanal zum Portal
 
 Das Hauptsystem holt Anfragen des Portals per Long-Polling ab und liefert Antworten und Lesestände

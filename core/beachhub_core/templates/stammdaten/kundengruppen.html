@@ -2,10 +2,10 @@
 {% block content %}
 <h1>Kundengruppen</h1>
 <p class="hinweis">Es gibt genau zwei Gruppen. Welche für einen Kunden gilt, ergibt sich aus seiner Mitgliedschaft am Tag des Termins. Name und Steuersatz können Sie ändern; ein neuer Satz gilt für Buchungen, die danach entstehen.</p>
-{% if fehler %}<p class="fehler">{{ fehler }}</p>{% endif %}
+{% if fehler %}<p class="fehler" role="alert">{{ fehler }}</p>{% endif %}
 <div class="karte">
 {% for g in gruppen %}<form id="kg-{{ g.id }}" method="post" action="/admin/kundengruppen/{{ g.id }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"></form>{% endfor %}
-<table>
+<div class="tabelle"><table>
   <tr><th>Gilt für</th><th>Name</th><th>Umsatzsteuer (Prozent)</th><th></th></tr>
   {% for g in gruppen %}<tr>
     <td>{{ "Mitglieder" if g.ist_mitglied else "alle anderen" }}</td>
@@ -13,6 +13,6 @@
     <td><input form="kg-{{ g.id }}" name="ust_satz" value="{{ g.ust_satz|wert }}" required></td>
     <td><button form="kg-{{ g.id }}">Speichern</button></td>
   </tr>{% endfor %}
-</table>
+</table></div>
 </div>
 {% endblock %}

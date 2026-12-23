@@ -385,18 +385,13 @@ def storniere_fuer_kunde(db: Session, *, kunde: Kunde, buchung_id: uuid.UUID) ->
     if not b.im_portal_stornierbar:
         # Einzelbuchungen des Betreibers storniert nur er.
         return abgelehnt("nicht_stornierbar")
-    war_reserviert = b.status == Buchung.RESERVIERT
     s = storno.storniere(
         db,
         b,
         durch="kunde",
         grund="Storno im Portal",
         sperrkontext=kontext,
-        # Eine Reservierung ist nie bezahlt worden; ihr Storno kostet nichts.
-        kostenfrei=True if war_reserviert else None,
     )
-    if war_reserviert:
-        guthaben._buche_reservierung_zurueck(db, b, quelle="portal", sperrkontext=kontext)
     rest = None
     if b.dauerbuchung_id is not None:
         dauer = db.get(Dauerbuchung, b.dauerbuchung_id)

@@ -115,9 +115,10 @@ def _job_verfall() -> None:
 
 
 def hallenplan_nachts(db: Session) -> None:
-    """Das 7-Tage-Fenster wandert jede Nacht einen Tag weiter. Ohne neue Version fehlte der
-    Halle nach und nach der letzte Tag, auch wenn sich keine Buchung ändert."""
-    lesestand.markiere_geaendert(db, "hallenplan")
+    """Die Fenster von Hallenplan und Belegung wandern jede Nacht einen Tag weiter. Ohne neue
+    Version fehlte der Halle nach und nach der letzte Tag, und das Portal zeigte Abos und Sperren
+    am Fensterende als frei, auch wenn sich keine Buchung ändert."""
+    lesestand.markiere_geaendert(db, "belegung", "hallenplan")
     db.commit()
     lesestand.verarbeite_geaenderte(db)
 

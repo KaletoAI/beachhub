@@ -1,6 +1,6 @@
 {% extends "base.html" %}{% block title %}Audit{% endblock %}
 {% block content %}
-<h1>Audit</h1>
+<h1>Änderungsprotokoll</h1>
 <form method="get" action="/admin/system/audit" class="karte zeile">
   <label>Typ <select name="typ">
     <option value="" {% if not typ %}selected{% endif %}>alle</option>
@@ -10,18 +10,18 @@
 </form>
 
 <div class="karte">
-<table>
-  <tr><th>Zeitpunkt</th><th>Quelle</th><th>Typ</th><th>Objekt</th><th>Admin</th><th>Vorher</th><th>Nachher</th></tr>
+<div class="tabelle"><table>
+  <tr><th>Zeitpunkt</th><th>Quelle</th><th>Typ</th><th>Objekt</th><th>Wer</th><th>Vorher</th><th>Nachher</th></tr>
   {% for e in eintraege %}<tr>
     <td>{{ e.zeitpunkt|lokal }}</td>
-    <td>{{ e.quelle }}</td>
+    <td>{{ e.quelle|bezeichnung }}</td>
     <td>{{ e.objekt_typ }}</td>
-    <td>{{ e.objekt_id or "–" }}</td>
+    <td title="{{ e.objekt_id or '' }}">{{ (e.objekt_id|string)[:8] if e.objekt_id else "–" }}</td>
     <td>{{ admin_namen.get(e.admin_user_id, "–") }}</td>
     <td>{% if e.vorher_json is none %}–{% else %}<details><summary>anzeigen</summary><pre>{{ e.vorher_json|tojson(indent=2) }}</pre></details>{% endif %}</td>
     <td>{% if e.nachher_json is none %}–{% else %}<details><summary>anzeigen</summary><pre>{{ e.nachher_json|tojson(indent=2) }}</pre></details>{% endif %}</td>
   </tr>{% endfor %}
-</table>
+</table></div>
 </div>
 
 <p class="zeile">

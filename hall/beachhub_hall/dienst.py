@@ -121,6 +121,7 @@ class Dienst:
             self.steuerung.wecker,
             self.status_ha.wecker,
             backoff_start=zuhoerer_backoff,
+            tuer=self.tuer,
         )
 
     @classmethod

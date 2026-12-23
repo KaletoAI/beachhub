@@ -1,9 +1,10 @@
 {% extends "base.html" %}{% block title %}Betriebszeiten{% endblock %}
 {% block content %}
 <h1>Betriebszeiten</h1>
-{% if fehler %}<p class="fehler">{{ fehler }}</p>{% endif %}
+<p class="hinweis">Regelmäßige Öffnungszeiten je Wochentag. Ein Eintrag mit Zeitraum geht im Zeitraum dem unbefristeten vor, etwa für die Wintersaison.</p>
+{% if fehler %}<p class="fehler" role="alert">{{ fehler }}</p>{% endif %}
 <div class="karte">
-<table>
+<div class="tabelle"><table>
   <tr><th>Wochentag</th><th>Öffnet</th><th>Schließt</th><th>Gültig von</th><th>Gültig bis</th><th></th></tr>
   {% for z in zeiten %}<tr>
     <td>{{ wochentage[z.wochentag] }}</td>
@@ -11,17 +12,24 @@
     <td>{{ z.schliesst|uhrzeit }}</td>
     <td>{{ z.gueltig_von|datum if z.gueltig_von else "–" }}</td>
     <td>{{ z.gueltig_bis|datum if z.gueltig_bis else "–" }}</td>
-    <td><form method="post" action="/admin/betriebszeiten/{{ z.id }}/loeschen" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="aktion">löschen</button></form></td>
-  </tr>{% endfor %}
-</table>
+    <td><form method="post" action="/admin/betriebszeiten/{{ z.id }}/loeschen" class="inline" data-bestaetigen="Betriebszeit für {{ wochentage[z.wochentag] }} löschen? Ohne Betriebszeit ist an diesem Tag geschlossen."><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="aktion gefahr">löschen</button></form></td>
+  </tr>{% else %}
+    <tr><td colspan="6" class="leer">Noch keine Betriebszeiten – die Halle ist dadurch nicht buchbar.</td></tr>
+  {% endfor %}
+</table></div>
 </div>
 <form method="post" action="/admin/betriebszeiten" class="karte schmal">
+  <h2>Neue Betriebszeit</h2>
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <label>Wochentag <select name="wochentag">{% for w in wochentage %}<option value="{{ loop.index0 }}">{{ w }}</option>{% endfor %}</select></label>
+  <div class="zeile">
   <label>Öffnet <input name="oeffnet" type="time" required></label>
   <label>Schließt <input name="schliesst" type="time" required></label>
+  </div>
+  <div class="zeile">
   <label>Gültig von <input name="gueltig_von" type="date"></label>
   <label>Gültig bis <input name="gueltig_bis" type="date"></label>
+  </div>
   <button>Betriebszeit anlegen</button>
 </form>
 {% endblock %}
