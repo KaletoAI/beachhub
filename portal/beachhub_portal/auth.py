@@ -1,6 +1,8 @@
 """Anmeldung per Link oder Code aus der Mail (Muster SportAbo-Manager), serverseitige
 Sessions, CSRF-Token und Rate-Limits (Hauptspec § 10)."""
 
+import ipaddress
+import re
 import secrets
 import threading
 import time as _time
@@ -25,6 +27,10 @@ SESSION_DAUER = timedelta(days=30)
 TOKEN_DAUER = timedelta(minutes=15)
 MAX_CODE_FEHLVERSUCHE = 5
 RATE_FENSTER_SEKUNDEN = 15 * 60
+MAX_SCHLUESSEL = 5000  # darüber räumt die Zählung abgelaufene Schlüssel weg
+# Anmeldemails insgesamt je Fenster: schützt den Ruf der Absenderadresse, wenn jemand über viele
+# Netze fremde Adressen anmailen lässt.
+MAX_MAILS_GESAMT = 300
 # Ruling Fix-Runde 1 (Item 4): 20 Fehlversuche je Adresse in 24 h, unabhängig von einzelnen
 # Tokens – die bei jeder neuen Anforderung verworfen werden und den Zähler sonst mitnehmen.
 CODE_SPERRE_FENSTER = timedelta(hours=24)
@@ -36,6 +42,10 @@ VOR_CSRF_DAUER = timedelta(hours=1)
 _versuche: dict[str, list[float]] = defaultdict(list)
 _versuche_sperre = threading.Lock()  # Ruling Fix-Runde 1 (Item 1): verlorene Updates verhindern
 _vor_csrf_signer = URLSafeTimedSerializer(settings.secret_key, salt="vor-csrf")
+ZIEL_COOKIE = "bp_ziel"
+_ziel_signer = URLSafeTimedSerializer(settings.secret_key, salt="ziel")
+# Nur eigene Seiten, nie eine fremde Adresse.
+_ZIEL = re.compile(r"/(buchen|buchungen|rechnungen|konto)(\?[A-Za-z0-9_.~%=&:+-]{0,400})?")
 
 
 def normalisiere_email(email: str) -> str:
@@ -187,6 +197,33 @@ def loesche_cookie(response: Response) -> None:
     response.delete_cookie(COOKIE, path="/")
 
 
+def merke_ziel(response: Response, request: Request) -> None:
+    """Nach dem Anmelden dorthin zurück, wo der Kunde hinwollte (etwa zum gewählten Termin)."""
+    ziel = request.url.path + (f"?{request.url.query}" if request.url.query else "")
+    if _ZIEL.fullmatch(ziel):
+        response.set_cookie(
+            ZIEL_COOKIE,
+            _ziel_signer.dumps(ziel),
+            httponly=True,
+            secure=settings.cookie_secure,
+            samesite="lax",
+            max_age=int(VOR_CSRF_DAUER.total_seconds()),
+            path="/",
+        )
+
+
+def gemerktes_ziel(request: Request) -> str:
+    roh = request.cookies.get(ZIEL_COOKIE)
+    if roh:
+        try:
+            ziel = _ziel_signer.loads(roh, max_age=int(VOR_CSRF_DAUER.total_seconds()))
+        except BadSignature:
+            return "/"
+        if isinstance(ziel, str) and _ZIEL.fullmatch(ziel):
+            return ziel
+    return "/"
+
+
 def aktuelles_konto(request: Request, db: Session) -> Konto | None:
     s = lade_sitzung(db, request.cookies.get(COOKIE), uhr.jetzt(), request)
     if s is None:
@@ -211,15 +248,16 @@ def konto_pflicht(request: Request, db: Session = Depends(get_db)) -> Konto:
     return konto
 
 
-def vor_csrf_token(request: Request) -> tuple[str, str | None]:
+def vor_csrf_token(request: Request) -> tuple[str, str]:
     """CSRF-Token für Formulare ohne Sitzung (Double-Submit-Cookie, Ruling Fix-Runde 1, Item 2):
-    aus dem signierten Cookie lesen oder neu erzeugen. Gibt (Token, neuer Cookie-Rohwert) zurück;
-    Zweites ist nur gesetzt, wenn ein neues Cookie geschrieben werden muss."""
+    aus dem signierten Cookie lesen oder neu erzeugen. Gibt (Token, Cookie-Rohwert) zurück."""
     roh = request.cookies.get(VOR_CSRF_COOKIE)
     if roh:
         try:
             wert: str = _vor_csrf_signer.loads(roh, max_age=int(VOR_CSRF_DAUER.total_seconds()))
-            return wert, None
+            # Dasselbe Token, aber mit frischer Laufzeit: Sonst liefe es kurz nach dem Öffnen
+            # der Seite ab und das Absenden schlüge fehl.
+            return wert, wert
         except BadSignature:
             pass
     wert = secrets.token_urlsafe(32)
@@ -294,12 +332,28 @@ def verify_csrf(
 
 
 def client_ip(request: Request) -> str:
-    return request.client.host if request.client else "?"
+    """Schlüssel für die Zählung. Bei IPv6 das /64-Netz: So viele Adressen hat ein einzelner
+    Anschluss, einzeln gezählt wäre das Limit wirkungslos."""
+    roh = request.client.host if request.client else "?"
+    try:
+        ip = ipaddress.ip_address(roh)
+    except ValueError:
+        return roh
+    if isinstance(ip, ipaddress.IPv6Address):
+        if ip.ipv4_mapped is not None:
+            return str(ip.ipv4_mapped)
+        return str(ipaddress.ip_network((ip, 64), strict=False))
+    return str(ip)
 
 
 def pruefe_rate_limit(schluessel: str, maximum: int) -> None:
     jetzt = _time.monotonic()
     with _versuche_sperre:
+        if len(_versuche) > MAX_SCHLUESSEL:
+            for alt in [
+                k for k, v in _versuche.items() if not v or jetzt - v[-1] >= RATE_FENSTER_SEKUNDEN
+            ]:
+                del _versuche[alt]
         rest = [t for t in _versuche[schluessel] if jetzt - t < RATE_FENSTER_SEKUNDEN]
         if len(rest) >= maximum:
             _versuche[schluessel] = rest

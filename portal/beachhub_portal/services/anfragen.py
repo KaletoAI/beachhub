@@ -14,7 +14,7 @@ from typing import Any, Literal
 from urllib.parse import urlparse
 
 from beachhub_shared import kanal
-from sqlalchemy import and_, or_, select, update
+from sqlalchemy import and_, case, or_, select, update
 from sqlalchemy.orm import Session
 
 from beachhub_portal import uhr
@@ -34,6 +34,24 @@ DOPPELKLICK_FENSTER = timedelta(minutes=2)
 # Scheitert `konto_angelegt` im Hauptsystem (fehler/abgelehnt), bliebe konto.kunde_id sonst für
 # immer leer; `konto_nachholen` stellt die Anfrage höchstens so oft neu.
 KONTO_ERNEUT_NACH = timedelta(minutes=10)
+
+
+def _gilt_noch(db: Session, a: Anfrage) -> bool:
+    """Ob die Antwort auf eine eben beantwortete Anfrage den Wunsch noch abbildet. Nach einem
+    technischen Fehler, während der Kontoeinrichtung oder wenn die Buchung inzwischen storniert
+    bzw. verfallen ist, ist ein erneuter Klick ein neuer Versuch und kein Doppelklick."""
+    antwort = a.antwort_json or {}
+    if antwort.get("status") == "fehler" or antwort.get("grund") == "konto_unbekannt":
+        return False
+    if a.typ == "buchung_anfragen" and antwort.get("buchung_id"):
+        konto = db.get(Konto, a.konto_id) if a.konto_id else None
+        inhalt = lesestand.konto(db, konto.kunde_id) if konto else None
+        buchung = next(
+            (b for b in (inhalt.buchungen if inhalt else []) if b.id == antwort["buchung_id"]), None
+        )
+        # Fehlt die Buchung noch, ist nur der Lesestand noch nicht angekommen.
+        return buchung is None or buchung.status in ("reserviert", "bestaetigt")
+    return True
 
 
 def bestehende(
@@ -72,6 +90,7 @@ def bestehende(
             not nur_offen
             and a.beantwortet_am is not None
             and jetzt - a.beantwortet_am <= DOPPELKLICK_FENSTER
+            and _gilt_noch(db, a)
         ):
             return a
     return None
@@ -165,11 +184,18 @@ def abholen(db: Session, jetzt: datetime) -> list[kanal.Anfrage]:
             )
             # Zweiter Schlüssel `id`, damit Anfragen mit identischem erstellt_am (eingefrorene
             # Uhr, Tests) trotzdem deterministisch sortiert werden.
-            .order_by(Anfrage.erstellt_am, Anfrage.id)
+            # Zahlungsrückmeldungen kommen über eine offene Adresse herein: Anfragen angemeldeter
+            # Kunden gehen vor, damit eine Flut sie nicht verdrängen kann.
+            .order_by(
+                case((Anfrage.typ == "zahlung_eingegangen", 1), else_=0),
+                Anfrage.erstellt_am,
+                Anfrage.id,
+            )
             .limit(HOECHSTENS)
             .with_for_update(skip_locked=True)
         ).all()
     )
+    zeilen.sort(key=lambda z: (z.erstellt_am, z.id))
     konto_ids = {z.konto_id for z in zeilen if z.konto_id is not None}
     kunden: dict[uuid.UUID, uuid.UUID | None] = {}
     if konto_ids:
@@ -260,6 +286,10 @@ def beantworte(db: Session, anfrage_id: uuid.UUID, antwort: kanal.Antwort, jetzt
 
 
 WARTET = "Deine Anfrage wird bearbeitet …"
+ZAHLUNG_PRUEFEN = (
+    "Wir prüfen deine Zahlung. Das dauert meist nur einen Moment, hier geht es automatisch weiter. "
+    "Du kannst die Seite auch schließen: Die Bestätigung kommt per E-Mail."
+)
 HINWEIS = (
     "Deine Anfrage ist gespeichert. Das Buchungssystem ist gerade nicht erreichbar; "
     "du bekommst die Bestätigung per E-Mail."
@@ -361,7 +391,11 @@ def gueltige_checkout_url(url: str | None) -> bool:
 
 
 def _nach_zahlung(
-    db: Session, antwort: dict[str, Any], kunde_id: uuid.UUID | None, weiter: bool
+    db: Session,
+    antwort: dict[str, Any],
+    kunde_id: uuid.UUID | None,
+    weiter: bool,
+    zurueck: bool,
 ) -> Stand:
     inhalt = lesestand.konto(db, kunde_id)
     buchung_id = antwort.get("buchung_id")
@@ -382,7 +416,10 @@ def _nach_zahlung(
         return Stand("fehler", FEHLER_TEXT)
     return Stand(
         "zahlung",
-        "Bitte schließe die Zahlung ab. Sobald sie bestätigt ist, geht es hier automatisch weiter.",
+        ZAHLUNG_PRUEFEN
+        if zurueck
+        else "Bitte schließe die Zahlung ab. Sobald sie bestätigt ist, geht es hier automatisch "
+        "weiter.",
         ziel=url if weiter else None,
         zahlung_url=url,
     )
@@ -396,6 +433,7 @@ def stand(
     *,
     weiter: bool,
     hinweis_sekunden: int,
+    zurueck: bool = False,
 ) -> Stand:
     if a.status != Anfrage.BEANTWORTET:
         alter = (jetzt - a.erstellt_am).total_seconds()
@@ -416,7 +454,7 @@ def stand(
     if a.typ == "buchung_anfragen":
         if status == "bestaetigt":
             return Stand("fertig", MELDUNGEN["bestaetigt"], ziel="/buchungen?meldung=bestaetigt")
-        return _nach_zahlung(db, antwort, kunde_id, weiter)
+        return _nach_zahlung(db, antwort, kunde_id, weiter, zurueck)
     if a.typ == "buchung_stornieren":
         art = "storniert_kostenfrei" if antwort.get("kostenfrei") else "storniert_kostenpflichtig"
         if antwort.get("freie_absage") is not None:
@@ -430,7 +468,8 @@ def stand(
         rest = antwort.get("verbleibende_freie_absagen")
         if rest is not None:
             text += f" Verbleibende freie Absagen: {rest}."
-        return Stand("fertig", text, ziel=f"/buchungen?meldung={art}")
+        ziel = f"/buchungen?meldung={art}" + (f"&rest={rest}" if rest is not None else "")
+        return Stand("fertig", text, ziel=ziel)
     if a.typ == "rechnung_anfordern":
         token = antwort.get("link_token")
         if token:

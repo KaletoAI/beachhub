@@ -31,9 +31,18 @@ class Settings(BaseSettings):
     email_from: str = "portal@example.org"
     betreiber_name: str = "Beachhalle"
     betreiber_email: str = ""
+    # Pflichtangaben für eine öffentliche Seite; stehen als Links in der Fußzeile.
+    impressum_url: str = ""
+    datenschutz_url: str = ""
     fake_zahlung: bool = False
     webhook_signatur_header: str = "Stripe-Signature"  # kommagetrennt
+    # Nur für diese Anbieter nimmt /zahlung/rueckmeldung/<anbieter> etwas an (kommagetrennt).
+    webhook_anbieter: str = "stripe"
     enable_scheduler: bool = True
+
+    @property
+    def webhook_anbieter_liste(self) -> set[str]:
+        return {a.strip() for a in self.webhook_anbieter.split(",") if a.strip()}
 
     @property
     def produktionsfehler(self) -> list[str]:

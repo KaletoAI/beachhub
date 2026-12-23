@@ -61,15 +61,21 @@ def buchen_seite(
         }
         for i, s in enumerate(folge)
     ]
-    return render(
+    resp = render(
         request,
         "buchen.html",
         konto=konto,
+        guthaben=inhalt.guthaben if inhalt else None,
+        einrichtung=konto is not None and inhalt is None,
+        rechnungskunde=inhalt.rechnungskunde if inhalt else False,
         feld=f,
         beginn=start,
         optionen=optionen,
         storno_frist=b.storno_frist_stunden,
     )
+    if konto is None:
+        auth.merke_ziel(resp, request)
+    return resp
 
 
 @router.post("/buchen")
@@ -110,7 +116,7 @@ def _eigene(db: Session, anfrage_id: uuid.UUID, konto: Konto) -> Anfrage:
     return a
 
 
-def _stand(db: Session, a: Anfrage, konto: Konto, weiter: bool) -> anfragen.Stand:
+def _stand(db: Session, a: Anfrage, konto: Konto, weiter: bool, zurueck: bool) -> anfragen.Stand:
     b = lesestand.belegung(db)
     return anfragen.stand(
         db,
@@ -118,6 +124,7 @@ def _stand(db: Session, a: Anfrage, konto: Konto, weiter: bool) -> anfragen.Stan
         konto.kunde_id,
         uhr.jetzt(),
         weiter=weiter,
+        zurueck=zurueck,
         hinweis_sekunden=b.antwort_hinweis_sekunden if b else 120,
     )
 
@@ -127,23 +134,36 @@ def anfrage_seite(
     request: Request,
     anfrage_id: uuid.UUID,
     weiter: int = 0,
+    zurueck: int = 0,
     konto: Konto = Depends(auth.konto_pflicht),
     db: Session = Depends(get_db),
 ) -> Response:
+    """`weiter`: gleich zur Bezahlseite. `zurueck`: Der Kunde kommt gerade von dort."""
     a = _eigene(db, anfrage_id, konto)
-    st = _stand(db, a, konto, bool(weiter))
+    st = _stand(db, a, konto, bool(weiter), bool(zurueck))
     if st.ziel:
         return RedirectResponse(st.ziel, status_code=303)
-    stand_url = f"/anfrage/{a.id}/stand" + ("?weiter=1" if weiter else "")
-    return render(request, "anfrage.html", konto=konto, stand=st, stand_url=stand_url)
+    stand_url = f"/anfrage/{a.id}/stand" + (
+        "?zurueck=1" if zurueck else "?weiter=1" if weiter else ""
+    )
+    return render(
+        request,
+        "anfrage.html",
+        konto=konto,
+        stand=st,
+        stand_url=stand_url,
+        zurueck=bool(zurueck),
+        rechnung=a.typ == "rechnung_anfordern",
+    )
 
 
 @router.get("/anfrage/{anfrage_id}/stand")
 def anfrage_stand(
     anfrage_id: uuid.UUID,
     weiter: int = 0,
+    zurueck: int = 0,
     konto: Konto = Depends(auth.konto_pflicht),
     db: Session = Depends(get_db),
 ) -> dict[str, str | None]:
-    st = _stand(db, _eigene(db, anfrage_id, konto), konto, bool(weiter))
+    st = _stand(db, _eigene(db, anfrage_id, konto), konto, bool(weiter), bool(zurueck))
     return {"zustand": st.zustand, "text": st.text, "ziel": st.ziel}

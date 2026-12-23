@@ -65,7 +65,9 @@ def test_reservierung_mit_zahlungslink(angemeldet: TestClient, db: Session) -> N
     )
     speichere(db, f"konto:{KUNDE_ID}", konto(buchungen=[offen, abgelaufen]))
     seite = angemeldet.get("/buchungen").text
-    assert '<a class="knopf" href="/test-zahlung/fake_x">Jetzt bezahlen (bis 10:15)</a>' in seite
+    assert (
+        '<a class="knopf" href="/test-zahlung/fake_x">Jetzt bezahlen (bis 10:15 Uhr)</a>' in seite
+    )
     assert "fake_y" not in seite
     assert "Zahlung ausstehend" in seite
 

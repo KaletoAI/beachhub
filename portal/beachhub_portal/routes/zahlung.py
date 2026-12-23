@@ -29,6 +29,9 @@ router = APIRouter()
 test_router = APIRouter()
 
 _PROVIDER = re.compile(r"[a-z]{2,20}")
+# Je Adresse und Viertelstunde. Großzügig, denn ein echter Anbieter sendet von wenigen Adressen
+# und wiederholt abgewiesene Rückmeldungen später.
+MAX_RUECKMELDUNGEN_JE_IP = 600
 
 
 def _signatur_header(request: Request) -> str | None:
@@ -46,8 +49,9 @@ def _speichere(provider: str, rohdaten: str, kopf: str | None) -> None:
 
 @briefkasten_router.post("/zahlung/rueckmeldung/{provider}")
 async def rueckmeldung(provider: str, request: Request) -> JSONResponse:
-    if not _PROVIDER.fullmatch(provider):
+    if not _PROVIDER.fullmatch(provider) or provider not in settings.webhook_anbieter_liste:
         raise HTTPException(status_code=404)
+    auth.pruefe_rate_limit(f"rueckmeldung-ip:{auth.client_ip(request)}", MAX_RUECKMELDUNGEN_JE_IP)
     # Fix-Runde 1: Nicht auf den Content-Length-Header verlassen (fehlt bei Chunked Transfer
     # Encoding oder kann falsch gesetzt sein) und nicht `request.body()` unbegrenzt puffern –
     # stattdessen den Strom stückweise lesen und beim Überschreiten der Grenze sofort abbrechen,
@@ -60,9 +64,13 @@ async def rueckmeldung(provider: str, request: Request) -> JSONResponse:
             raise HTTPException(status_code=413, detail="Rückmeldung zu groß")
         stuecke.append(teil)
     roh = b"".join(stuecke)
-    await run_in_threadpool(
-        _speichere, provider, roh.decode("utf-8", errors="replace"), _signatur_header(request)
-    )
+    # NUL ist in gültigem JSON nie enthalten, PostgreSQL könnte es nicht speichern.
+    text = roh.decode("utf-8", errors="replace").replace("\x00", "\ufffd")
+    try:
+        await run_in_threadpool(_speichere, provider, text, _signatur_header(request))
+    except briefkasten.BriefkastenVoll as e:
+        # 503 statt Verwerfen: Der Anbieter stellt die Rückmeldung später erneut zu.
+        raise HTTPException(status_code=503, detail="Bitte später erneut senden") from e
     return JSONResponse({"ok": True})
 
 
@@ -86,7 +94,7 @@ def zurueck(anfrage: str = "") -> RedirectResponse:
         aid = uuid.UUID(anfrage)
     except ValueError:
         return RedirectResponse("/buchungen", status_code=303)
-    return RedirectResponse(f"/anfrage/{aid}", status_code=303)
+    return RedirectResponse(f"/anfrage/{aid}?zurueck=1", status_code=303)
 
 
 def _nur_mit_fake() -> None:

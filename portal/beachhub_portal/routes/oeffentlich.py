@@ -54,6 +54,7 @@ def anmelden(
     if not EMAIL_MUSTER.match(adresse):
         return render(request, "anmelden.html", status_code=400, fehler=UNGUELTIGE_ADRESSE)
     auth.pruefe_rate_limit(f"anfordern-mail:{adresse}", 3)
+    auth.pruefe_rate_limit("anfordern-gesamt", auth.MAX_MAILS_GESAMT)
     token, code = auth.fordere_an(db, adresse, uhr.jetzt())
     link = f"{settings.base_url.rstrip('/')}/anmelden/link/{token}"
     # Ruling Fix-Runde 1 (Item 7): Nur im Entwicklungsmodus, nicht bei jeder Nicht-Produktion
@@ -82,7 +83,12 @@ def _angemeldet(db: Session, request: Request, adresse: str) -> RedirectResponse
     # bleiben nach einem Kontowechsel mehrere Sitzungen parallel gültig.
     auth.beende(db, request.cookies.get(auth.COOKIE))
     konto, token = auth.melde_an(db, adresse, uhr.jetzt())
-    resp = RedirectResponse("/" if konto.anzeigename else "/willkommen", status_code=303)
+    # Neue Konten geben erst ihren Namen an; das gemerkte Ziel gilt danach (siehe /willkommen).
+    if konto.anzeigename:
+        resp = RedirectResponse(auth.gemerktes_ziel(request), status_code=303)
+        resp.delete_cookie(auth.ZIEL_COOKIE, path="/")
+    else:
+        resp = RedirectResponse("/willkommen", status_code=303)
     auth.setze_cookie(resp, token)
     # Ruling Fix-Runde 2 (Item 4): nach dem Login wird das Vor-Session-Cookie nicht mehr
     # gebraucht (es gilt nur für Formulare ohne Sitzung).

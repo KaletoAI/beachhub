@@ -2,12 +2,23 @@
 {% block content %}
 <h1>Konto löschen</h1>
 <div class="karte">
+  {% if guthaben or gutscheine or kommende or offene_rechnungen %}
+  <div class="flash warn">
+    <strong>Bitte vorher beachten:</strong>
+    <ul>
+      {% if guthaben %}<li>Du hast noch {{ guthaben|euro }} Guthaben. Nach dem Löschen kannst du es nicht mehr online verwenden. Lass es dir vorher auszahlen{% if betreiber_email %}: <a href="mailto:{{ betreiber_email }}">{{ betreiber_email }}</a>{% endif %}.</li>{% endif %}
+      {% if gutscheine %}<li>Gutscheine auf deinem Konto: {{ gutscheine }}</li>{% endif %}
+      {% if kommende %}<li>Kommende Buchungen: {{ kommende }}. Sie bleiben bestehen, aber du siehst den Türcode hier nicht mehr und kannst nicht mehr online stornieren.</li>{% endif %}
+      {% if offene_rechnungen %}<li>Offene Rechnungen: {{ offene_rechnungen }}. Sie bleiben fällig.</li>{% endif %}
+    </ul>
+  </div>
+  {% endif %}
   <p>Dein Konto wird endgültig gelöscht. Bestehende Buchungen bleiben bei der Halle bestehen;
   Rechnungen bewahrt die Halle aus gesetzlichen Gründen zehn Jahre auf.</p>
   <form method="post" action="/konto/loeschen">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <button class="gefahr">Konto endgültig löschen</button>
+    <label class="auswahl"><input type="checkbox" name="bestaetigt" value="1" required><span>Ja, ich möchte mein Konto löschen</span></label>
+    <div class="aktionen"><button class="gefahr">Konto endgültig löschen</button><a class="knopf leise" href="/konto">Konto behalten</a></div>
   </form>
-  <p><a href="/konto">Abbrechen</a></p>
 </div>
 {% endblock %}

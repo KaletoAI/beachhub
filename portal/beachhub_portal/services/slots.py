@@ -24,6 +24,8 @@ class SlotAnzeige:
     ende: datetime
     zustand: Zustand
     preis: Decimal | None
+    # Warum ein Slot nicht wählbar ist, in einem Wort für die Kachel.
+    hinweis: str = ""
 
 
 def _zeit(wert: str) -> time:
@@ -88,6 +90,18 @@ def zustand(b: BelegungInhalt, feld_id: str, slot: sl.Slot, jetzt: datetime) -> 
     return "frei"
 
 
+def _hinweis(b: BelegungInhalt, z: Zustand, slot: sl.Slot, jetzt: datetime) -> str:
+    if z == "belegt":
+        return "belegt"
+    if z == "frei":
+        return ""
+    if slot.beginn <= jetzt:
+        return "vorbei"
+    if slot.beginn > jetzt + timedelta(days=b.fenster_tage):
+        return "noch nicht buchbar"
+    return "zu kurzfristig"
+
+
 def tagesansicht(
     b: BelegungInhalt,
     t: TarifeInhalt | None,
@@ -103,7 +117,7 @@ def tagesansicht(
             preis = None
             if t is not None and gruppe is not None and z == "frei":
                 preis = tarif_dienst.preis(t, f.id, [s], gruppe)
-            liste.append(SlotAnzeige(s.beginn, s.ende, z, preis))
+            liste.append(SlotAnzeige(s.beginn, s.ende, z, preis, _hinweis(b, z, s, jetzt)))
         ansicht.append((f, liste))
     return ansicht
 

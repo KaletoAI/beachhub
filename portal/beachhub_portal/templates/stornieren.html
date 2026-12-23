@@ -2,7 +2,8 @@
 {% block content %}
 <h1>Buchung stornieren</h1>
 <div class="karte">
-  <p><strong>{{ b.feld_name }}</strong> · {{ b.beginn|lokal }} bis {{ b.ende|uhrzeit }} Uhr · {{ b.preis|euro }}</p>
+  <h2>{{ b.beginn|lokal }} bis {{ b.ende|uhrzeit }} Uhr</h2>
+  <p>{{ b.feld_name }} · {{ b.preis|euro }}</p>
   {% if b.abo %}
   {% if b.freie_absagen_rest is not none %}<p>Kostenfreie Absagen übrig: {{ b.freie_absagen_rest }}</p>{% endif %}
   {% if frist_abgelaufen %}
@@ -29,8 +30,7 @@
   {% endif %}
   <form method="post" action="/buchungen/{{ b.id }}/stornieren">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <button class="gefahr">Verbindlich stornieren</button>
+    <div class="aktionen"><button class="gefahr">Verbindlich stornieren</button><a class="knopf leise" href="/buchungen">Buchung behalten</a></div>
   </form>
-  <p><a href="/buchungen">Abbrechen</a></p>
 </div>
 {% endblock %}

@@ -43,15 +43,16 @@ def _antworte(db: Session, a: Anfrage, **antwort) -> None:
 
 def test_buchen_seite_bietet_folgeslots(angemeldet: TestClient, welt) -> None:
     seite = angemeldet.get("/buchen", params={"feld": FELD_ID, "beginn": B17.isoformat()}).text
-    assert "bis 18:00 Uhr – 30,00 €" in seite
-    assert "bis 19:00 Uhr – 60,00 €" in seite
+    assert '<span>bis 18:00 Uhr</span><span class="preis">30,00 €</span>' in seite
+    assert '<span>bis 19:00 Uhr</span><span class="preis">60,00 €</span>' in seite
+    assert "Zahlungspflichtig buchen" in seite
     assert "bis 20:00" not in seite
     assert "24 Stunden" in seite
 
 
 def test_buchen_seite_anonym(client: TestClient, welt, uhr_steht) -> None:
     seite = client.get("/buchen", params={"feld": FELD_ID, "beginn": B17.isoformat()}).text
-    assert "Melde dich an" in seite and "Verbindlich buchen" not in seite
+    assert "Melde dich an" in seite and "Zahlungspflichtig buchen" not in seite
 
 
 def test_belegter_oder_kaputter_termin(angemeldet: TestClient, welt) -> None:

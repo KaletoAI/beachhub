@@ -2,24 +2,31 @@
 {% block content %}
 <h1>Dein Konto</h1>
 <div class="karte">
-  <p>Angemeldet als <strong>{{ konto.email }}</strong></p>
-  {% if not konto.kunde_id %}<p class="hinweis">Dein Kundenkonto wird gerade eingerichtet.</p>{% endif %}
-  <form method="post" action="/konto/name">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <label>Name<input name="anzeigename" value="{{ konto.anzeigename }}" maxlength="100" required></label>
-    <button>Speichern</button>
-  </form>
+  <dl class="daten">
+    <dt>Angemeldet als</dt><dd>{{ konto.email }}</dd>
+    {% if inhalt %}
+    <dt>Guthaben</dt><dd>{{ inhalt.guthaben|euro }}</dd>
+    <dt>Mitgliedschaft</dt><dd>{% if inhalt.mitgliedschaft == "mitglied" %}Mitglied{% if inhalt.mitglied_bis %} bis {{ inhalt.mitglied_bis|datum }}{% endif %}{% elif inhalt.mitgliedschaft == "beantragt" %}beantragt, wird geprüft{% else %}kein Mitglied{% endif %}</dd>
+    {% endif %}
+  </dl>
+  {% if inhalt and inhalt.guthaben %}<p class="hinweis">Guthaben wird bei deiner nächsten Buchung automatisch verrechnet.</p>{% endif %}
+  {% if not inhalt %}<p class="hinweis">Dein Kundenkonto wird gerade eingerichtet.</p>{% endif %}
 </div>
+<form method="post" action="/konto/name" class="karte">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <label>Name<input name="anzeigename" value="{{ konto.anzeigename }}" maxlength="100" autocomplete="name" required></label>
+  <button>Name speichern</button>
+</form>
 <div class="karte">
   <h2>Abo für eine ganze Saison</h2>
   <p>Ein festes Feld jede Woche lässt sich nicht online buchen. Schreib dafür bitte eine Mail an
   {% if betreiber_email %}<a href="mailto:{{ betreiber_email }}">{{ betreiber_email }}</a>{% else %}die Halle{% endif %}.</p>
 </div>
-<div class="karte">
+<div class="aktionen">
   <form method="post" action="/abmelden" class="inline">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <button class="leise">Abmelden</button>
   </form>
-  · <a href="/konto/loeschen">Konto löschen</a>
+  <a class="knopf gefahr" href="/konto/loeschen">Konto löschen …</a>
 </div>
 {% endblock %}

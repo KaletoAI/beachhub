@@ -4,15 +4,15 @@
 {% if rechnungen is none %}
 <div class="karte"><p>Dein Konto wird gerade eingerichtet.</p></div>
 {% elif not rechnungen %}
-<div class="karte"><p class="hinweis">Noch keine Rechnungen.</p></div>
+<div class="karte"><p>Noch keine Rechnungen. Nach deiner ersten Buchung findest du sie hier.</p></div>
 {% else %}
 <div class="karte">
   <ul class="liste">
     {% for r in rechnungen %}
     <li>
-      <strong>{{ r.nummer }}</strong> vom {{ r.datum|datum }} · {{ r.brutto|euro }}
-      <span class="badge{% if r.status == 'bezahlt' %} ok{% endif %}">{{ r.status }}</span>
-      <form method="post" action="/rechnungen/{{ r.nummer|urlencode }}/anfordern" class="inline">
+      <div class="kopf"><strong>{{ r.nummer }}</strong><span class="betrag">{{ r.brutto|euro }}</span></div>
+      <div>vom {{ r.datum|datum }} <span class="badge{% if r.status == 'bezahlt' %} ok{% elif r.status == 'offen' %} warn{% endif %}">{{ r.status }}</span></div>
+      <form method="post" action="/rechnungen/{{ r.nummer|urlencode }}/anfordern" class="aktionen">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <button class="leise">PDF herunterladen</button>
       </form>

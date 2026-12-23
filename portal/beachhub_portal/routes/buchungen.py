@@ -40,10 +40,13 @@ def _zahlungslink(b: KontoBuchung, jetzt: datetime) -> str | None:
 def buchungen_seite(
     request: Request,
     meldung: str = "",
+    rest: str = "",
     konto: Konto = Depends(auth.konto_pflicht),
     db: Session = Depends(get_db),
 ) -> HTMLResponse:
     text = anfragen.MELDUNGEN.get(meldung)
+    if text and rest.isascii() and rest.isdigit() and len(rest) <= 3:
+        text += f" Verbleibende freie Absagen: {rest}."
     inhalt = lesestand.konto(db, konto.kunde_id)
     if inhalt is None:
         return render(request, "buchungen.html", konto=konto, einrichtung=True, meldung=text)
@@ -67,6 +70,7 @@ def buchungen_seite(
         zahlung_urls=zahlung_urls,
         unvollstaendig=unvollstaendig,
         unvollstaendig_text=anfragen.UNVOLLSTAENDIG_TEXT,
+        guthaben=inhalt.guthaben,
         meldung=text,
     )
 
