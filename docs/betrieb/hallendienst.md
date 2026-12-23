@@ -380,6 +380,12 @@ Technik):
 - [ ] Bei `lock.*`: Das Schloss verriegelt nach dem Öffnen **von selbst wieder** (Auto-Lock oder
       Automation aus Abschnitt 3, Punkt 7) – einmal ohne und einmal mit Öffnen der Tür prüfen.
 - [ ] Bei `switch.*`: Der Türöffner geht nach `impuls_sekunden` wieder aus.
+- [ ] Bei `switch.*`: Hallendienst stoppen, Türöffner in HA einschalten, Dienst starten. Der
+      Türöffner geht nach dem Verbinden aus. (Der Dienst schaltet ihn bei jedem Verbindungsaufbau
+      aus, wenn kein Impuls läuft; Dauer-Offen deshalb nicht über diesen Schalter lösen.)
+- [ ] Das Thermostat steht in HA auf einer heizenden Betriebsart (z. B. `heat`). Der Dienst setzt
+      nur die Solltemperatur; ein ausgeschaltetes Thermostat (`off`) schaltet er nicht ein und
+      meldet es auch nicht.
 - [ ] Präsenzsensoren sind entprellt (Abschnitt 3, Punkt 8).
 - [ ] Die `sensor.beachhub_*`-Sensoren erscheinen in HA, **System → Halle** im Hauptsystem zeigt
       den ersten Kontakt.

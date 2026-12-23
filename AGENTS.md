@@ -132,3 +132,14 @@ Saisonende-Marker beim Upgrade. Sperre, Daueranlage und
 Abo-Ende verschicken Stornobestätigungen für die tatsächlich erzeugten Stornos
 (mit Gutschein-Rückabwicklungshinweis und Gutschein-Korrekturbelegen). Der Kanal meldet
 bei Abo-Absagen `korrekturbeleg`; Portal vor Hauptsystem aktualisieren.
+
+## Gesamtreview und neue Oberfläche am 23.12.2026
+
+Code- und Designreview über alle Teilsysteme; keine neue Alembic-Revision. Beide Oberflächen
+nutzen dieselben CSS-Variablen (`static/style.css`, hell und dunkel, mobil zuerst); Rückfragen,
+Doppelklickschutz und Auswahlsuche im Admin-UI steuern `data-`Attribute in `static/ui.js`.
+Statuswerte und Ereignisse zeigt das Admin-UI über die Filter `bezeichnung` und `marke`
+(`templating.py`), Felder über `Feld.bezeichnung`. Der Hallendienst schaltet einen `switch.*`-
+Türöffner bei jedem Verbindungsaufbau zu Home Assistant aus, wenn kein Impuls läuft.
+Offen ist die Entscheidung, ob Klardaten in Audit und `empfaenger_email` nach dem
+Anonymisieren eines Kunden erhalten bleiben.
