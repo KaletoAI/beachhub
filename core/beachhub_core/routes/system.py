@@ -138,7 +138,7 @@ def stornos(
         select(Storno)
         .join(Buchung, Storno.buchung_id == Buchung.id)
         .where(Storno.kostenfrei.is_(False))
-        .order_by(Buchung.beginn)
+        .order_by(Storno.zeitpunkt.desc())
     ).all()
     return render(request, "system/stornos.html", admin=admin, stornos=kostenpflichtig)
 

@@ -1,3 +1,4 @@
+import logging
 import uuid
 from datetime import date
 
@@ -7,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from beachhub_core import auth
+from beachhub_core import auth, clock
 from beachhub_core.database import get_db
 from beachhub_core.models import AdminUser, Kunde, Rechnung
 from beachhub_core.routes._form import fehlertext, t_datum, t_uuid
@@ -17,6 +18,9 @@ from beachhub_core.services.rechnungen import RechnungsFehler
 from beachhub_core.templating import mit_flash, render
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
+# Längere Trefferlisten kürzt die Seite und sagt es dazu.
+MAX_TREFFER = 500
 
 GRUND = {
     "gutschein_fachvorgang": (
@@ -58,13 +62,15 @@ def liste(
         stmt = stmt.where(Rechnung.datum <= bis_d)
     if q:
         stmt = stmt.where(Kunde.name.ilike(f"%{q}%"))
-    gefunden = db.scalars(stmt.limit(500)).all()
+    gefunden = db.scalars(stmt.limit(MAX_TREFFER)).all()
     return render(
         request,
         "rechnungen/liste.html",
         admin=admin,
         rechnungen=gefunden,
         offen_je_rechnung=rechnungen.offene_betraege(db, gefunden),
+        gekuerzt=len(gefunden) == MAX_TREFFER,
+        heute=clock.today(db),
         status=status,
         von=von,
         bis=bis,
@@ -163,6 +169,14 @@ def pdf_erzeugen(
         return mit_flash(
             RedirectResponse(f"/admin/rechnungen/{r.id}", status_code=303),
             fehlertext(e, GRUND),
+            "fehler",
+        )
+    except OSError:
+        db.rollback()
+        logger.exception("PDF für Rechnung %s nicht geschrieben", r.nummer)
+        return mit_flash(
+            RedirectResponse(f"/admin/rechnungen/{r.id}", status_code=303),
+            "Das PDF ließ sich nicht speichern. Bitte Speicherplatz und Rechte prüfen.",
             "fehler",
         )
     return mit_flash(RedirectResponse(f"/admin/rechnungen/{r.id}", status_code=303), "PDF erzeugt")

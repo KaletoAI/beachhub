@@ -3,9 +3,12 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, HTTPException
-from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
+from fastapi import Depends, FastAPI
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
+from starlette.exceptions import HTTPException
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 
@@ -24,6 +27,7 @@ from beachhub_core.routes import (
     system,
 )
 from beachhub_core.services import storno as _storno  # noqa: F401 – verdrahtet Hooks beim Start
+from beachhub_core.templating import render
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 logger = logging.getLogger(__name__)
@@ -103,11 +107,41 @@ app.include_router(postausgang.router, prefix="/admin", dependencies=csrf)
 app.include_router(hall.router)  # eigener Token statt Admin-Session/CSRF
 
 
+_FEHLERSEITEN = {
+    403: ("Das ist hier nicht erlaubt", "Ihr Zugang darf nur lesen, oder die Seite war veraltet."),
+    404: ("Seite nicht gefunden", "Der Link ist veraltet oder der Eintrag existiert nicht mehr."),
+    422: ("Angaben unvollständig", "Eine Eingabe fehlt oder ist ungültig. Bitte erneut versuchen."),
+    429: ("Zu viele Versuche", "Bitte warten Sie 15 Minuten und melden Sie sich dann erneut an."),
+}
+
+
+def _fehlerseite(request: Request, status: int) -> Response:
+    titel, text = _FEHLERSEITEN.get(
+        status, ("Das hat nicht geklappt", "Bitte versuchen Sie es noch einmal.")
+    )
+    antwort = render(request, "fehler.html", titel=titel, text=text)
+    antwort.status_code = status
+    return antwort
+
+
+def _ist_verwaltung(request: Request) -> bool:
+    return request.url.path == "/admin" or request.url.path.startswith("/admin/")
+
+
 @app.exception_handler(HTTPException)
-async def http_exception_handler(request: Request, exc: HTTPException):  # type: ignore[no-untyped-def]
+async def http_exception_handler(request: Request, exc: HTTPException) -> Response:
     if exc.status_code == 303 and exc.headers and "Location" in exc.headers:
         return RedirectResponse(exc.headers["Location"], status_code=303)
+    if _ist_verwaltung(request):
+        return _fehlerseite(request, exc.status_code)
     return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
+
+
+@app.exception_handler(RequestValidationError)
+async def eingabefehler(request: Request, exc: RequestValidationError) -> Response:
+    if _ist_verwaltung(request):
+        return _fehlerseite(request, 422)
+    return JSONResponse({"detail": jsonable_encoder(exc.errors())}, status_code=422)
 
 
 @app.get("/health")

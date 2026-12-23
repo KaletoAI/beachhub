@@ -1,52 +1,64 @@
 {% extends "base.html" %}{% block title %}Buchung{% endblock %}
 {% block content %}
-<h1>Buchung</h1>
-<p><a class="aktion" href="{{ zurueck }}">« zur Woche</a></p>
-{% if fehler %}<p class="fehler">{{ fehler }}</p>{% endif %}
-<div class="karte">
-  <p>Kunde: <strong>{{ b.kunde.name }}</strong> ({{ b.kunde.email }})</p>
-  <p>Feld: {{ b.feld.name }}</p>
-  <p>Zeitraum: {{ b.beginn|lokal }} – {{ b.ende|uhrzeit }} Uhr</p>
-  <p>Preis: {{ b.preis|euro }}</p>
-  <p>Steuersatz: {{ b.ust_satz|prozent }}</p>
-  <p>Status: {{ b.status }}</p>
-  <p>Zahlungsart: {{ b.zahlungsart }}</p>
-  {% if pin %}<p>PIN: <strong class="pin-gross">{{ pin }}</strong></p>{% endif %}
-  {% if b.dauerbuchung_id %}<p>Abo: <a href="/admin/belegung/dauer/{{ b.dauerbuchung_id }}">Dauerbuchung anzeigen</a></p>{% endif %}
-  {% if position %}<p>Rechnung: <a href="/admin/rechnungen/{{ position.rechnung_id }}">{{ position.rechnung.nummer }}</a></p>{% endif %}
-</div>
+<a class="zurueck" href="{{ zurueck }}">‹ zur Woche</a>
+<div class="seitenkopf"><h1>{{ b.feld.name }}, {{ b.beginn|lokal }} – {{ b.ende|uhrzeit }} Uhr</h1>{{ b.status|marke }}</div>
+{% if fehler %}<p class="fehler" role="alert">{{ fehler }}</p>{% endif %}
+<div class="zeile">
+<section class="karte">
+  <h2>Buchung</h2>
+  <dl class="daten">
+    <dt>Kunde</dt><dd><a href="/admin/kunden/{{ b.kunde_id }}">{{ b.kunde.name }}</a><br><span class="small">{{ b.kunde.email }}</span></dd>
+    <dt>Preis</dt><dd>{{ b.preis|euro }} <span class="einheit">inkl. {{ b.ust_satz|prozent }} USt</span></dd>
+    <dt>Bezahlung</dt><dd>{{ "Rechnung vom Betreiber" if b.zahlungsart == "manuell" else b.zahlungsart|bezeichnung }}</dd>
+    {% if pin %}<dt>PIN für die Tür</dt><dd><span class="pin-gross">{{ pin }}</span></dd>{% endif %}
+    {% if b.dauerbuchung_id %}<dt>Abo</dt><dd><a href="/admin/belegung/dauer/{{ b.dauerbuchung_id }}">Dauerbuchung anzeigen</a></dd>{% endif %}
+    {% if position %}<dt>Rechnung</dt><dd><a href="/admin/rechnungen/{{ position.rechnung_id }}">{{ position.rechnung.nummer }}</a></dd>{% endif %}
+  </dl>
+</section>
 
 {% if b.storno %}
-<div class="karte">
+<section class="karte">
   <h2>Storno</h2>
-  <p>Zeitpunkt: {{ b.storno.zeitpunkt|lokal }}</p>
-  <p>Durch: {{ b.storno.durch }}</p>
-  <p>Grund: {{ b.storno.grund }}</p>
-  <p>Kostenfrei: {{ "ja" if b.storno.kostenfrei else "nein" }}</p>
-  {% if b.storno.korrektur_rechnung_id %}<p>Stornorechnung: <a href="/admin/rechnungen/{{ b.storno.korrektur_rechnung_id }}">anzeigen</a></p>{% endif %}
+  <dl class="daten">
+    <dt>Storniert</dt><dd>{{ b.storno.zeitpunkt|lokal }} Uhr, durch {{ b.storno.durch|bezeichnung }}</dd>
+    <dt>Grund</dt><dd>{{ b.storno.grund or "–" }}</dd>
+    <dt>Kosten</dt><dd>{{ "kostenfrei" if b.storno.kostenfrei else "kostenpflichtig – der Betrag bleibt fällig" }}</dd>
+    {% if b.storno.korrektur_rechnung_id %}<dt>Stornorechnung</dt><dd><a href="/admin/rechnungen/{{ b.storno.korrektur_rechnung_id }}">anzeigen</a></dd>{% endif %}
+  </dl>
   {% if not b.storno.kostenfrei %}
-  <form method="post" action="/admin/belegung/buchung/{{ b.id }}/kulanz" class="karte schmal">
+  <form method="post" action="/admin/belegung/buchung/{{ b.id }}/kulanz" class="karte">
+    <h3>Aus Kulanz erlassen</h3>
+    <p class="small">Macht das Storno nachträglich kostenfrei. Bereits Bezahltes wird Guthaben, der Kunde bekommt eine Stornorechnung.</p>
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <label>Kulanzgrund <input name="grund" required></label>
+    <label>Kulanzgrund <input name="grund" maxlength="150" required></label>
     <button>Kulanz gewähren</button>
   </form>
   {% endif %}
-</div>
+</section>
 {% elif b.aktiv %}
-<div class="karte schmal">
+<section class="karte">
   <h2>Stornieren</h2>
-  <form method="post" action="/admin/belegung/buchung/{{ b.id }}/storno">
+  <p class="small">
+    {% if reserviert %}Die Reservierung ist noch nicht bezahlt. Ihr Storno ist immer kostenfrei; verrechnetes Guthaben und Gutscheine gehen zurück an den Kunden.
+    {% elif auto_kostenfrei %}Die kostenfreie Frist läuft bis {{ frist_ende|lokal }} Uhr. „Automatisch“ heißt jetzt: <strong>kostenfrei</strong>. Bereits Bezahltes wird Guthaben.
+    {% else %}Die kostenfreie Frist endete {{ frist_ende|lokal }} Uhr. „Automatisch“ heißt jetzt: <strong>kostenpflichtig</strong>, {{ b.preis|euro }} bleiben fällig.
+    {% endif %}
+    Der Kunde bekommt eine E-Mail, der Platz wird frei.
+  </p>
+  <form method="post" action="/admin/belegung/buchung/{{ b.id }}/storno" data-bestaetigen="Buchung von {{ b.kunde.name }} am {{ b.beginn|lokal }} Uhr stornieren?">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <label>Grund <input name="grund"></label>
-    <label>Kostenfrei
+    <label>Grund <input name="grund" maxlength="150"></label>
+    {% if reserviert %}<input type="hidden" name="kostenfrei" value="ja">{% else %}
+    <label>Kosten
       <select name="kostenfrei">
-        <option value="auto">automatisch (nach Frist)</option>
-        <option value="ja">ja</option>
-        <option value="nein">nein</option>
+        <option value="auto">automatisch – jetzt {{ "kostenfrei" if auto_kostenfrei else "kostenpflichtig" }}</option>
+        <option value="ja">kostenfrei</option>
+        <option value="nein">kostenpflichtig</option>
       </select>
-    </label>
-    <button class="gefahr">Stornieren</button>
+    </label>{% endif %}
+    <button class="gefahr">Buchung stornieren</button>
   </form>
-</div>
+</section>
 {% endif %}
+</div>
 {% endblock %}

@@ -32,6 +32,7 @@ def login(
     )
     if not auth.pruefe_login(user, passwort, code) or user is None:
         return render(request, "login.html", fehler=True)
+    auth.vergiss_versuche(request, "login")
     token, _ = auth.erzeuge_session(db, user)
     resp = RedirectResponse("/admin", status_code=303)
     auth.setze_cookie(resp, token)

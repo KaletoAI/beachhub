@@ -157,5 +157,11 @@ def pruefe_rate_limit(request: Request, scope: str) -> None:
     _versuche[key].append(jetzt)
 
 
+def vergiss_versuche(request: Request, scope: str) -> None:
+    """Nach erfolgreicher Anmeldung: Nur Fehlversuche sollen zur Sperre führen."""
+    ip = request.client.host if request.client else "?"
+    _versuche.pop(f"{scope}:{ip}", None)
+
+
 def reset_rate_limits() -> None:
     _versuche.clear()

@@ -3,7 +3,7 @@
 <h1>Mitgliedsanträge</h1>
 <p class="hinweis">Kunden, die im Portal die Freischaltung als Mitglied beantragt haben. Prüfen Sie die Angaben gegen die Mitgliederliste des Vereins; freischalten oder verwerfen können Sie auf der Kundenseite.</p>
 <div class="karte">
-<table>
+<div class="tabelle"><table>
   <thead><tr><th>Beantragt am</th><th>Name</th><th>E-Mail</th><th>Angaben</th><th class="rechts"></th></tr></thead>
   <tbody>
   {% for k in kunden %}<tr>
@@ -16,6 +16,6 @@
     <tr><td colspan="5" class="leer">Keine offenen Anträge.</td></tr>
   {% endfor %}
   </tbody>
-</table>
+</table></div>
 </div>
 {% endblock %}

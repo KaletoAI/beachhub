@@ -20,6 +20,11 @@ class Feld(UUIDMixin, ZeitstempelMixin, Base):
         back_populates="feld", cascade="all, delete-orphan", order_by="FeldRaster.wochentag"
     )
 
+    @property
+    def bezeichnung(self) -> str:
+        """Für Sätze in Belegen und Mails: „Feld 3“, auch wenn das Feld nur „3“ heißt."""
+        return self.name if self.name.lower().startswith("feld") else f"Feld {self.name}"
+
 
 class FeldRaster(UUIDMixin, ZeitstempelMixin, Base):
     __tablename__ = "feld_raster"

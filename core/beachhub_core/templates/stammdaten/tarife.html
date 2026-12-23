@@ -2,11 +2,11 @@
 {% block content %}
 <h1>Tarife</h1>
 <p class="hinweis">Ein Tarif gilt für alle Buchungen, auf die seine Einschränkungen passen. Treffen mehrere zu, gewinnt der genaueste. Der Preis wird bei der Buchung festgeschrieben; spätere Änderungen betreffen bestehende Buchungen nicht.</p>
-{% if fehler %}<p class="fehler">{{ fehler }}</p>{% endif %}
+{% if fehler %}<p class="fehler" role="alert">{{ fehler }}</p>{% endif %}
 
 <div class="karte">
   <h2>Bestehende Tarife</h2>
-  <table>
+  <div class="tabelle"><table>
     <thead>
       <tr>
         <th>Name</th><th class="rechts">Preis</th><th>Feld</th><th>Wochentag</th>
@@ -23,44 +23,49 @@
       <td>{{ gruppen_namen.get(t.kundengruppe_id, "alle") }}</td>
       <td>{% if t.gueltig_von or t.gueltig_bis %}{{ t.gueltig_von|datum if t.gueltig_von else "ab sofort" }} – {{ t.gueltig_bis|datum if t.gueltig_bis else "unbefristet" }}{% else %}immer{% endif %}</td>
       <td>{% if t.aktiv %}<span class="badge ja">aktiv</span>{% else %}<span class="badge nein">inaktiv</span>{% endif %}</td>
-      <td class="rechts">{% if t.aktiv %}<form method="post" action="/admin/tarife/{{ t.id }}/deaktivieren" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="aktion gefahr">deaktivieren</button></form>{% endif %}</td>
+      <td class="rechts"><span class="aktionen">{% if admin.rolle == "admin" %}<a class="aktion" href="/admin/tarife?bearbeiten={{ t.id }}#formular">bearbeiten</a>{% endif %}{% if t.aktiv %}<form method="post" action="/admin/tarife/{{ t.id }}/deaktivieren" class="inline" data-bestaetigen="Tarif „{{ t.name }}“ deaktivieren? Neue Buchungen nutzen dann den nächstbesten passenden Tarif."><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="aktion gefahr">deaktivieren</button></form>{% endif %}</span></td>
     </tr>{% else %}
       <tr><td colspan="9" class="leer">Noch kein Tarif angelegt. Ohne Tarif lässt sich keine Buchung anlegen.</td></tr>
     {% endfor %}
     </tbody>
-  </table>
+  </table></div>
 </div>
 
-<form method="post" action="/admin/tarife" class="karte schmal">
-  <h2>Neuen Tarif anlegen</h2>
+<form method="post" action="/admin/tarife{% if bearbeiten %}/{{ bearbeiten.id }}{% endif %}" class="karte schmal" id="formular">
+  <h2>{{ "Tarif bearbeiten" if bearbeiten else "Neuen Tarif anlegen" }}</h2>
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
   <fieldset>
     <legend>Preis</legend>
-    <label>Name <input name="name" placeholder="z. B. Hauptzeit Mitglied" required></label>
-    <label>Preis je Buchung <span class="einheit">(Euro, brutto)</span> <input name="preis" placeholder="40,00" required></label>
+    <label>Name <input name="name" value="{{ werte.get('name', '') }}" placeholder="z. B. Hauptzeit Mitglied" required></label>
+    <label>Preis je Buchung <span class="einheit">(Euro, brutto)</span> <input name="preis" inputmode="decimal" value="{{ werte.get('preis', '') }}" placeholder="40,00" required></label>
   </fieldset>
 
   <fieldset>
     <legend>Gilt für</legend>
     <p class="hinweis">Leer lassen heißt: gilt für alle.</p>
-    <label>Feld <select name="feld_id"><option value="">alle Felder</option>{% for f in felder %}<option value="{{ f.id }}">{{ f.name }}</option>{% endfor %}</select></label>
-    <label>Kundengruppe <select name="kundengruppe_id"><option value="">alle Gruppen</option>{% for g in gruppen %}<option value="{{ g.id }}">{{ g.name }}</option>{% endfor %}</select></label>
+    <label>Feld <select name="feld_id"><option value="">alle Felder</option>{% for f in felder %}<option value="{{ f.id }}" {% if werte.get("feld_id") == f.id|string %}selected{% endif %}>{{ f.name }}</option>{% endfor %}</select></label>
+    <label>Kundengruppe <select name="kundengruppe_id"><option value="">alle Gruppen</option>{% for g in gruppen %}<option value="{{ g.id }}" {% if werte.get("kundengruppe_id") == g.id|string %}selected{% endif %}>{{ g.name }}</option>{% endfor %}</select></label>
   </fieldset>
 
   <fieldset>
     <legend>Gilt wann</legend>
-    <label>Wochentag <select name="wochentag"><option value="">alle Wochentage</option>{% for w in wochentage %}<option value="{{ loop.index0 }}">{{ w }}</option>{% endfor %}</select></label>
+    <label>Wochentag <select name="wochentag"><option value="">alle Wochentage</option>{% for w in wochentage %}<option value="{{ loop.index0 }}" {% if werte.get("wochentag") == loop.index0|string %}selected{% endif %}>{{ w }}</option>{% endfor %}</select></label>
     <div class="zeile">
-      <label>Uhrzeit von <input name="uhrzeit_von" type="time"></label>
-      <label>Uhrzeit bis <input name="uhrzeit_bis" type="time"></label>
+      <label>Uhrzeit von <input name="uhrzeit_von" type="time" value="{{ werte.get('uhrzeit_von', '') }}"></label>
+      <label>Uhrzeit bis <input name="uhrzeit_bis" type="time" value="{{ werte.get('uhrzeit_bis', '') }}"></label>
     </div>
     <div class="zeile">
-      <label>Gültig ab <input name="gueltig_von" type="date"></label>
-      <label>Gültig bis <input name="gueltig_bis" type="date"></label>
+      <label>Gültig ab <input name="gueltig_von" type="date" value="{{ werte.get('gueltig_von', '') }}"></label>
+      <label>Gültig bis <input name="gueltig_bis" type="date" value="{{ werte.get('gueltig_bis', '') }}"></label>
     </div>
   </fieldset>
 
+  {% if bearbeiten %}
+  <label class="schalter"><input type="checkbox" name="aktiv" value="1" {% if werte.get("aktiv") == "1" %}checked{% endif %}> aktiv – gilt für neue Buchungen</label>
+  <div class="aktionen"><button>Änderungen speichern</button> <a class="knopf leise" href="/admin/tarife">Abbrechen</a></div>
+  {% else %}
   <button>Tarif anlegen</button>
+  {% endif %}
 </form>
 {% endblock %}

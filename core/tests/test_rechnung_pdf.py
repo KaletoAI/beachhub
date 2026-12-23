@@ -184,4 +184,5 @@ def test_online_zahlung_heisst_nicht_guthaben_in_pdf_mail_und_verwaltung(
     assert "10,00 € haben wir mit Ihrem Guthaben verrechnet.\n" in m["text"]
     assert "\n\n\n" not in m["text"]
     seite = eingeloggt.get(f"/admin/rechnungen/{r.id}").text
-    assert "Online bezahlt: 30,00 €" in seite and "Verrechnetes Guthaben: 10,00 €" in seite
+    assert "<dt>Online bezahlt</dt><dd>30,00 €</dd>" in seite
+    assert "<dt>Verrechnetes Guthaben</dt><dd>10,00 €</dd>" in seite

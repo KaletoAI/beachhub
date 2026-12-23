@@ -251,7 +251,7 @@ def plan_neu(db: Session, planversion: int | None) -> bool:
 def _zeile(e: Ereignis, felder: dict[uuid.UUID, str]) -> str:
     teile = [f"{_zeit(e.zeitpunkt)} Uhr", ALARM_BETREFF[e.typ]]
     if e.feld_id is not None and e.feld_id in felder:
-        teile.append(f"Feld {felder[e.feld_id]}")
+        teile.append(felder[e.feld_id])
     # Nur die für diesen Typ erwarteten Schlüssel, Werte gekürzt (Fix-Runde 1, Punkt 4): daten
     # ist ein freies dict der Halle; ohne Allowlist würde jeder unerwartete Zusatzschlüssel
     # (z. B. das defensive feld_id_unbekannt) ungefiltert in der Mail landen.
@@ -266,7 +266,7 @@ def alarm_mails(db: Session, neu: list[Ereignis], jetzt: datetime) -> list[tuple
     alarme = [e for e in neu if e.typ in ALARM_TYPEN]
     if not alarme:
         return []
-    felder = {f.id: f.name for f in db.scalars(select(Feld))}
+    felder = {f.id: f.bezeichnung for f in db.scalars(select(Feld))}
     hinweis = "\n\nDetails im Verwaltungsbereich unter System → Halle."
     frisch = [e for e in alarme if jetzt - e.zeitpunkt <= NACHLIEFERUNG]
     alt = [e for e in alarme if jetzt - e.zeitpunkt > NACHLIEFERUNG]

@@ -1,27 +1,33 @@
 {% extends "base.html" %}{% block title %}Ausnahmetage{% endblock %}
 {% block content %}
 <h1>Ausnahmetage</h1>
-{% if fehler %}<p class="fehler">{{ fehler }}</p>{% endif %}
+<p class="hinweis">Einzelne Tage, an denen die Halle geschlossen ist oder andere Zeiten gelten, etwa Feiertage. Bestehende Buchungen werden dadurch nicht storniert.</p>
+{% if fehler %}<p class="fehler" role="alert">{{ fehler }}</p>{% endif %}
 <div class="karte">
-<table>
-  <tr><th>Datum</th><th>Geschlossen</th><th>Öffnet</th><th>Schließt</th><th>Grund</th><th></th></tr>
+<div class="tabelle"><table>
+  <tr><th>Datum</th><th>Art</th><th>Öffnet</th><th>Schließt</th><th>Grund</th><th></th></tr>
   {% for t in tage %}<tr>
     <td>{{ t.datum|datum }}</td>
-    <td>{% if t.geschlossen %}<span class="badge">geschlossen</span>{% else %}<span class="badge">sonderöffnung</span>{% endif %}</td>
+    <td>{% if t.geschlossen %}<span class="badge nein">geschlossen</span>{% else %}<span class="badge warn">Sonderöffnung</span>{% endif %}</td>
     <td>{{ t.oeffnet|uhrzeit if t.oeffnet else "–" }}</td>
     <td>{{ t.schliesst|uhrzeit if t.schliesst else "–" }}</td>
     <td>{{ t.grund }}</td>
-    <td><form method="post" action="/admin/ausnahmetage/{{ t.id }}/loeschen" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="aktion">löschen</button></form></td>
-  </tr>{% endfor %}
-</table>
+    <td><form method="post" action="/admin/ausnahmetage/{{ t.id }}/loeschen" class="inline" data-bestaetigen="Ausnahmetag {{ t.datum|datum }} löschen? Danach gelten wieder die normalen Zeiten."><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="aktion gefahr">löschen</button></form></td>
+  </tr>{% else %}
+    <tr><td colspan="6" class="leer">Keine Ausnahmetage eingetragen.</td></tr>
+  {% endfor %}
+</table></div>
 </div>
 <form method="post" action="/admin/ausnahmetage" class="karte schmal">
+  <h2>Neuer Ausnahmetag</h2>
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-  <label>Datum <input name="datum" type="date" required></label>
-  <label>Art <select name="geschlossen"><option value="1">geschlossen</option><option value="0">Sonderöffnung</option></select></label>
-  <label>Öffnet <input name="oeffnet" type="time"></label>
-  <label>Schließt <input name="schliesst" type="time"></label>
-  <label>Grund <input name="grund"></label>
+  <label>Datum <input name="datum" type="date" value="{{ werte.get('datum', '') }}" required></label>
+  <label>Art <select name="geschlossen"><option value="1">geschlossen</option><option value="0" {% if werte.get("geschlossen") == "0" %}selected{% endif %}>Sonderöffnung</option></select></label>
+  <div class="zeile">
+  <label>Öffnet <span class="einheit">(nur Sonderöffnung)</span> <input name="oeffnet" type="time" value="{{ werte.get('oeffnet', '') }}"></label>
+  <label>Schließt <span class="einheit">(nur Sonderöffnung)</span> <input name="schliesst" type="time" value="{{ werte.get('schliesst', '') }}"></label>
+  </div>
+  <label>Grund <input name="grund" maxlength="200" value="{{ werte.get('grund', '') }}"></label>
   <button>Ausnahmetag anlegen</button>
 </form>
 {% endblock %}

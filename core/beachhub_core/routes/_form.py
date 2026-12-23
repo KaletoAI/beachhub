@@ -79,7 +79,7 @@ def t_uuid(v: str | None) -> uuid.UUID | None:
         raise ValueError("Ungültige Auswahl") from e
 
 
-def t_betrag(v: str | None) -> Decimal | None:
+def t_betrag(v: str | None, name: str = "Betrag") -> Decimal | None:
     """Betrag in deutscher Schreibweise: Komma als Dezimalzeichen, Punkte als Tausendertrenner
     ("1.000" sind tausend). Ein Punkt mit ein oder zwei Nachkommastellen gilt als Dezimalpunkt."""
     v = (v or "").strip()
@@ -90,12 +90,12 @@ def t_betrag(v: str | None) -> Decimal | None:
     try:
         betrag = Decimal(v)
     except InvalidOperation as e:
-        raise ValueError("Betrag ungültig") from e
+        raise ValueError(f"{name} ungültig") from e
     if not betrag.is_finite():
-        raise ValueError("Betrag ungültig")
+        raise ValueError(f"{name} ungültig")
     gerundet = betrag.quantize(Decimal("0.01"))
     if gerundet != betrag:
-        raise ValueError("Betrag bitte mit höchstens zwei Nachkommastellen angeben")
+        raise ValueError(f"{name} bitte mit höchstens zwei Nachkommastellen angeben")
     return gerundet
 
 

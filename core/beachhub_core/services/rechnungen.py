@@ -364,7 +364,7 @@ def _snapshot(k: Kunde) -> dict[str, str]:
 
 def _positionstext(b: Buchung, zusatz: str = "") -> str:
     lb, le = lokal(b.beginn), lokal(b.ende)
-    return f"Feld {b.feld.name}, {lb:%d.%m.%Y} {lb:%H:%M}–{le:%H:%M} Uhr{zusatz}"
+    return f"{b.feld.bezeichnung}, {lb:%d.%m.%Y} {lb:%H:%M}–{le:%H:%M} Uhr{zusatz}"
 
 
 def _neue_rechnung(

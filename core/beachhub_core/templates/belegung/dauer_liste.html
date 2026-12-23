@@ -1,12 +1,12 @@
 {% extends "base.html" %}{% block title %}Dauerbuchungen{% endblock %}
 {% block content %}
-<h1>Dauerbuchungen</h1>
+<div class="seitenkopf"><h1>Dauerbuchungen</h1>{% if admin.rolle == "admin" %}<span class="aktionen"><a class="knopf" href="/admin/belegung/dauer/neu">Dauerbuchung anlegen</a></span>{% endif %}</div>
 <p class="small">Auf der Seite eines Abos beenden Sie es, sehen die Termine und erstellen bei Bedarf die Saisonrechnung.</p>
 {% for titel, liste in [("Laufend", laufend), ("Beendet oder abgelaufen", vergangen)] %}
 <div class="karte">
   <h2>{{ titel }}</h2>
   {% if liste %}
-  <table>
+  <div class="tabelle"><table>
     <tr><th>Kunde</th><th>Feld</th><th>Termin</th><th>Gültig</th><th></th></tr>
     {% for d in liste %}<tr>
       <td><a href="/admin/kunden/{{ d.kunde_id }}">{{ d.kunde.name }}</a></td>
@@ -15,7 +15,7 @@
       <td>{{ d.gueltig_von|datum }} – {{ d.gueltig_bis|datum }}{% if d.beendet_ab %} · beendet ab {{ d.beendet_ab|datum }}{% endif %}</td>
       <td><a class="aktion" href="/admin/belegung/dauer/{{ d.id }}">anzeigen</a></td>
     </tr>{% endfor %}
-  </table>
+  </table></div>
   {% else %}
   <p class="small">Keine.</p>
   {% endif %}

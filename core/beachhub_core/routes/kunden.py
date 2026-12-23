@@ -4,8 +4,8 @@ from decimal import Decimal, InvalidOperation
 
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
-from sqlalchemy import or_, select
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy import func, or_, select
+from sqlalchemy.exc import DataError, IntegrityError
 from sqlalchemy.orm import Session
 
 from beachhub_core import auth, clock
@@ -34,6 +34,7 @@ from beachhub_core.services.mitgliedschaft import MitgliedschaftsFehler
 from beachhub_core.templating import mit_flash, render
 
 router = APIRouter()
+MAX_TREFFER = 200
 
 FEHLERTEXT = {
     "email_vergeben": "E-Mail-Adresse ist bereits vergeben",
@@ -63,6 +64,7 @@ FORM_FEHLER = (
     ValueError,
     InvalidOperation,
     IntegrityError,
+    DataError,
 )
 
 
@@ -76,7 +78,8 @@ def _liste_ctx(db: Session, q: str) -> dict:  # type: ignore[type-arg]
     stmt = select(Kunde).where(Kunde.anonymisiert_am.is_(None)).order_by(Kunde.name)
     if q:
         stmt = stmt.where(or_(Kunde.name.ilike(f"%{q}%"), Kunde.email.ilike(f"%{q}%")))
-    return {"kunden": db.scalars(stmt.limit(200)).all(), "q": q}
+    gefunden = db.scalars(stmt.limit(MAX_TREFFER)).all()
+    return {"kunden": gefunden, "q": q, "gekuerzt": len(gefunden) == MAX_TREFFER}
 
 
 @router.get("/kunden", response_class=HTMLResponse)
@@ -86,7 +89,7 @@ def liste(
     admin: AdminUser = Depends(auth.aktueller_admin),
     db: Session = Depends(get_db),
 ) -> HTMLResponse:
-    return render(request, "kunden/liste.html", admin=admin, **_liste_ctx(db, q))
+    return render(request, "kunden/liste.html", admin=admin, werte={}, **_liste_ctx(db, q))
 
 
 @router.post("/kunden", response_model=None)
@@ -120,6 +123,14 @@ def anlegen(
             "kunden/liste.html",
             admin=admin,
             fehler=fehlertext(e, FEHLERTEXT),
+            werte={
+                "name": name,
+                "email": email,
+                "rechnungskunde": rechnungskunde,
+                "adresse_strasse": adresse_strasse,
+                "adresse_plz": adresse_plz,
+                "adresse_ort": adresse_ort,
+            },
             **_liste_ctx(db, ""),
         )
     return mit_flash(RedirectResponse(f"/admin/kunden/{k.id}", status_code=303), "Kunde angelegt")
@@ -203,12 +214,29 @@ def antraege(
 
 def _detail_ctx(db: Session, k: Kunde) -> dict:  # type: ignore[type-arg]
     heute = clock.today(db)
-    seit = clock.now(db) - timedelta(days=365)
+    jetzt = clock.now(db)
+    seit = jetzt - timedelta(days=365)
     return {
+        "jetzt": jetzt,
+        "kuenftige": db.scalar(
+            select(func.count(Buchung.id)).where(
+                Buchung.kunde_id == k.id,
+                Buchung.status.in_(Buchung.AKTIVE_STATUS),
+                Buchung.ende > jetzt,
+            )
+        ),
+        "offene_rechnungen": db.scalar(
+            select(func.count(Rechnung.id)).where(
+                Rechnung.kunde_id == k.id, Rechnung.status == "offen"
+            )
+        ),
         "kunde": k,
         "gruppe_heute": kundengruppen.effektive_gruppe(db, k, heute),
         "mitgliedschaft": mitgliedschaft.status(k, heute),
-        "vorschlag_bis": mitgliedschaft.naechster_ablauf(db, heute),
+        # Beim Verlängern vom laufenden Ende aus weiter, sonst verkürzte der Vorschlag.
+        "vorschlag_bis": mitgliedschaft.naechster_ablauf(
+            db, max(heute, k.mitglied_bis) if k.mitglied_bis else heute
+        ),
         "buchungen": db.scalars(
             select(Buchung)
             .where(Buchung.kunde_id == k.id, Buchung.beginn >= seit)
@@ -355,22 +383,36 @@ def guthaben_buchen(
     betrag: str = Form(...),
     art: str = Form(...),
     notiz: str = Form(""),
+    stand: str = Form(""),
     admin: AdminUser = Depends(auth.nur_admin_rolle),
     db: Session = Depends(get_db),
 ) -> HTMLResponse | RedirectResponse:
-    k = db.get(Kunde, kunde_id)
+    """Gutschrift, Abzug oder Auszahlung. Der Betrag ist immer positiv, das Vorzeichen folgt aus
+    der gewählten Art. Der angezeigte Stand muss noch gelten – ein Doppelklick bucht nur einmal."""
+    k = db.scalar(
+        select(Kunde)
+        .where(Kunde.id == kunde_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
     if k is None:
         return mit_flash(
             RedirectResponse("/admin/kunden", status_code=303), "Kunde nicht gefunden", "fehler"
         )
     try:
-        if art not in ("manuell", "auszahlung"):
+        if art not in ("manuell", "abzug", "auszahlung"):
             raise GuthabenFehler("art_unbekannt")
+        wert = pflicht(t_betrag(betrag), "Betrag")
+        if art != "manuell":
+            wert = -abs(wert)
+        angezeigt = t_betrag(stand)
+        if angezeigt is not None and angezeigt != k.guthaben:
+            raise GuthabenFehler("stand_geaendert")
         guthaben.buche(
             db,
             kunde=k,
-            betrag=pflicht(t_betrag(betrag), "Betrag"),
-            art=art,
+            betrag=wert,
+            art="auszahlung" if art == "auszahlung" else "manuell",
             notiz=notiz,
             admin_user_id=admin.id,
         )

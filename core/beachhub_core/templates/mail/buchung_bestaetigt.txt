@@ -1,7 +1,7 @@
 Hallo {{ b.kunde.name }},
 
 Ihre Buchung ist bestätigt:
-Feld {{ b.feld.name }}, {{ b.beginn|lokal }} bis {{ b.ende|uhrzeit }} Uhr
+{{ b.feld.bezeichnung }}, {{ b.beginn|lokal }} bis {{ b.ende|uhrzeit }} Uhr
 Tarifwert: {{ b.preis|euro }}
 {% if gutschein_verrechnet|default(0) > 0 %}Durch Gutscheine gedeckt: {{ gutschein_verrechnet|euro }}
 Geld-/Guthabenanteil: {{ (b.preis - gutschein_verrechnet)|euro }}
