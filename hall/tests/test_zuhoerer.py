@@ -441,7 +441,9 @@ async def test_laufen_uebersteht_ausnahme_in_verarbeite(
     monkeypatch.setattr(a.zuhoerer, "verarbeite", kaputt)
     aufgabe = asyncio.create_task(a.zuhoerer.laufen())
     try:
-        await warte_bis(lambda: a.sim.abonnements() == 2)
+        # Auch auf das Lesen der Ausgangslage warten: Sonst sieht verbunden() den Handbetrieb
+        # schon eingeschaltet und meldet ihn selbst.
+        await warte_bis(lambda: a.sim.abonnements() == 2 and a.lage.ha_verbunden)
         await a.sim.setze("input_boolean.beachhub_handbetrieb", "on")  # löst die Ausnahme aus
         await warte_bis(lambda: aufrufe >= 1)
         assert a.ereignis("handbetrieb_an") == []  # Ausnahme: kein Ereignis erzeugt

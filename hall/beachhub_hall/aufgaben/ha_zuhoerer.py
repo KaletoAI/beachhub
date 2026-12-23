@@ -30,6 +30,7 @@ from beachhub_hall.ha import HaClient, HaFehler, HaKeineRechte, HaWebSocket
 from beachhub_hall.lage import Lage
 from beachhub_hall.pin import PinPruefer
 from beachhub_hall.soll import laufende_buchung, tuer_erwartet
+from beachhub_hall.tuer import Tuer
 
 logger = logging.getLogger(__name__)
 AUSFALL_MELDEN_NACH = timedelta(minutes=2)
@@ -53,6 +54,7 @@ class HaZuhoerer:
         steuerung_wecker: asyncio.Event,
         status_wecker: asyncio.Event,
         backoff_start: float = 1.0,
+        tuer: Tuer | None = None,
     ) -> None:
         self._sitzungen = sitzungen
         self._uhr = uhr
@@ -61,6 +63,7 @@ class HaZuhoerer:
         self._ereignisse = ereignisse
         self._lage = lage
         self._pruefer = pruefer
+        self._tuer = tuer
         self._steuerung_wecker = steuerung_wecker
         self._status_wecker = status_wecker
         self._backoff_start = backoff_start
@@ -161,6 +164,8 @@ class HaZuhoerer:
             tuer_an = self._als_bool(self._lage.state(self._z.tuer.kontakt))
             if tuer_an is not None:
                 self._tuer_zustand = tuer_an
+        if self._tuer is not None and self._z.tuer.entity:
+            self._tuer.beende_verwaisten_impuls(self._lage.state(self._z.tuer.entity))
         self._status_wecker.set()
         self._steuerung_wecker.set()
 

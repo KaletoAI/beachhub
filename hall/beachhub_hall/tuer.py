@@ -78,6 +78,19 @@ class Tuer:
             self._impuls = asyncio.create_task(self._impuls_ende(entity))
         return erfolg
 
+    def beende_verwaisten_impuls(self, zustand: str | None) -> None:
+        """Nach jedem Verbindungsaufbau zu HA: Steht ein `switch.*`-Türöffner noch auf „on“,
+        obwohl kein Impuls läuft (Absturz oder Stromausfall während des Impulses, HA beim
+        Ausschalten nicht erreichbar), wird er im Hintergrund ausgeschaltet – sonst bliebe die
+        Tür bis zum nächsten Öffnen offen."""
+        entity = self._k.entity
+        if not entity or not entity.startswith("switch.") or zustand != "on":
+            return
+        if self._impuls is not None and not self._impuls.done():
+            return
+        logger.warning("Türöffner war ohne laufenden Impuls eingeschaltet, wird ausgeschaltet")
+        self._impuls = asyncio.create_task(self._turn_off_mit_wiederholung(entity))
+
     def _breche_impuls_ab(self) -> None:
         if self._impuls is not None and not self._impuls.done():
             self._impuls.cancel()
