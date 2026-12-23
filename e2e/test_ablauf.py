@@ -343,11 +343,11 @@ def test_preis_gleichlauf_portal_hauptsystem(
     # Angezeigter Preis auf der Buchen-Seite für genau den gebuchten Termin.
     seite = browser.get("/buchen", params={"feld": str(feld_id), "beginn": beginn.isoformat()}).text
     ende_uhr = lokal(ende).strftime("%H:%M")
-    treffer = re.search(rf"bis {ende_uhr} Uhr – ([\d.,]+) €", seite)
+    treffer = re.search(rf'bis {ende_uhr} Uhr</span><span class="preis">([\d.,]+) €', seite)
     assert treffer is not None, seite
     angezeigt = Decimal(treffer.group(1).replace(".", "").replace(",", "."))
     assert angezeigt == erwartet, f"Portal zeigt {angezeigt}, erwartet {erwartet} ({szenario})"
-    assert f"– {_euro(erwartet)} €" in seite
+    assert f'<span class="preis">{_euro(erwartet)} €</span>' in seite
 
     # Vom Hauptsystem beim Buchen tatsächlich reservierter Preis (Betrag der Fake-Checkout-URL)
     # und der auf der Buchung festgeschriebene Preis (Review-Fix 5: zusätzlich zum Betrag auf der
