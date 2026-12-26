@@ -2,9 +2,10 @@
 
 import uuid
 from datetime import datetime
+from urllib.parse import urlencode
 
 from beachhub_shared import kanal
-from beachhub_shared.zeit import BERLIN
+from beachhub_shared.zeit import BERLIN, lokales_datum
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from sqlalchemy.orm import Session
@@ -12,11 +13,14 @@ from sqlalchemy.orm import Session
 from beachhub_portal import auth, uhr
 from beachhub_portal.database import get_db
 from beachhub_portal.models import Anfrage, Konto
-from beachhub_portal.services import anfragen, lesestand, slots
+from beachhub_portal.services import anfragen, gutscheine, lesestand, slots
 from beachhub_portal.services import tarife as tarif_dienst
 from beachhub_portal.templating import mit_flash, render
 
 router = APIRouter()
+# Buchungen mit Gutscheincode je Adresse und Viertelstunde (A-GUT-7). Fehlversuche je Konto
+# zählt zusätzlich das Hauptsystem.
+MAX_CODES_JE_IP = 20
 
 
 def _zeitpunkt(wert: str) -> datetime | None:
@@ -32,6 +36,19 @@ def _zeitpunkt(wert: str) -> datetime | None:
     except (ValueError, OverflowError):
         return None
     return dt
+
+
+def _buchen_url(feld: str, beginn: datetime | str) -> str:
+    roh = beginn if isinstance(beginn, str) else beginn.isoformat()
+    return "/buchen?" + urlencode({"feld": feld, "beginn": roh})
+
+
+def _erneut(a: Anfrage) -> str | None:
+    """Scheiterte die Buchung nur am Gutschein, zurück zum selben Termin."""
+    grund = str((a.antwort_json or {}).get("grund") or "")
+    if a.typ != "buchung_anfragen" or "gutschein" not in grund:
+        return None
+    return _buchen_url(str(a.nutzlast_json["feld_id"]), str(a.nutzlast_json["beginn"]))
 
 
 @router.get("/buchen", response_class=HTMLResponse)
@@ -50,13 +67,12 @@ def buchen_seite(
         return render(request, "buchen.html", konto=konto, status_code=409, nicht_frei=True)
     inhalt = lesestand.konto(db, konto.kunde_id) if konto else None
     t = lesestand.tarife(db)
+    gruppe = tarif_dienst.gruppe_am(t, inhalt, lokales_datum(start))
     optionen = [
         {
             "ende": s.ende,
             "preis": (
-                tarif_dienst.preis(t, feld, folge[: i + 1], inhalt.kundengruppe)
-                if t and inhalt
-                else None
+                tarif_dienst.preis(t, feld, folge[: i + 1], gruppe) if t and gruppe else None
             ),
         }
         for i, s in enumerate(folge)
@@ -67,7 +83,8 @@ def buchen_seite(
         konto=konto,
         guthaben=inhalt.guthaben if inhalt else None,
         einrichtung=konto is not None and inhalt is None,
-        rechnungskunde=inhalt.rechnungskunde if inhalt else False,
+        rechnungskunde=inhalt is not None and not inhalt.online_buchen,
+        gutscheine=inhalt.gutscheine if inhalt else [],
         feld=f,
         beginn=start,
         optionen=optionen,
@@ -80,9 +97,12 @@ def buchen_seite(
 
 @router.post("/buchen")
 def buchen(
+    request: Request,
     feld: str = Form(...),
     beginn: str = Form(...),
     ende: str = Form(...),
+    codes: str = Form("", max_length=1000),
+    gutschein: list[str] = Form(default=[]),
     konto: Konto = Depends(auth.konto_pflicht),
     db: Session = Depends(get_db),
 ) -> RedirectResponse:
@@ -95,7 +115,22 @@ def buchen(
             "Der Termin ist nicht mehr frei. Bitte wähle einen anderen.",
             "fehler",
         )
-    nutzlast = {"feld_id": feld, "beginn": start.isoformat(), "ende": schluss.isoformat()}
+    gutschein_codes = gutscheine.lese_codes(codes, gutschein)
+    if gutschein_codes is None:
+        return mit_flash(
+            RedirectResponse(_buchen_url(feld, start), status_code=303),
+            f"Bitte prüfe die Gutscheincodes. Möglich sind höchstens {gutscheine.MAX_CODES}, "
+            "getrennt durch Kommas.",
+            "fehler",
+        )
+    if gutschein_codes:
+        auth.pruefe_rate_limit(f"gutschein-ip:{auth.client_ip(request)}", MAX_CODES_JE_IP)
+    nutzlast = {
+        "feld_id": feld,
+        "beginn": start.isoformat(),
+        "ende": schluss.isoformat(),
+        "gutschein_codes": gutschein_codes,
+    }
     validiert = kanal.BuchungAnfragen.model_validate(nutzlast).model_dump(mode="json")
     # Konto-Zeile sperren, solange auf ein Duplikat geprüft und ggf. angelegt wird: Zwei
     # gleichzeitige Doppelklick-POSTs serialisieren sich hier; der zweite wartet auf die Sperre
@@ -154,6 +189,8 @@ def anfrage_seite(
         stand_url=stand_url,
         zurueck=bool(zurueck),
         rechnung=a.typ == "rechnung_anfordern",
+        typ=a.typ,
+        erneut=_erneut(a),
     )
 
 

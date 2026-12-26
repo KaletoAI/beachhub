@@ -1,0 +1,24 @@
+{% extends "base.html" %}{% block title %}Mitgliedschaft{% endblock %}
+{% block content %}
+<h1>Mitgliedschaft</h1>
+<div class="karte">
+{% if not inhalt %}
+  <p>Dein Konto wird gerade eingerichtet. Versuche es in wenigen Augenblicken noch einmal.</p>
+{% elif inhalt.mitgliedschaft == "mitglied" %}
+  <p>Du bist als DJK-Mitglied freigeschaltet{% if inhalt.mitglied_bis %} bis <strong>{{ inhalt.mitglied_bis|datum }}</strong>{% endif %}.</p>
+  <p class="hinweis">Für Termine nach diesem Tag gelten die Preise für Nicht-Mitglieder, solange die Mitgliedschaft nicht verlängert ist.</p>
+{% else %}
+  {% if inhalt.mitgliedschaft == "beantragt" %}
+  <div class="flash ok">Dein Antrag{% if inhalt.antrag_am %} vom {{ inhalt.antrag_am|datum }}{% endif %} wird geprüft. Du bekommst eine E-Mail, sobald du freigeschaltet bist.</div>
+  <p>Hast du dich vertippt? Dann schick die richtigen Angaben noch einmal, sie ersetzen die bisherigen.</p>
+  {% else %}
+  <p>Als DJK-Mitglied buchst du zu Mitgliedspreisen. Der Betreiber prüft deine Angaben mit der Mitgliederliste und schaltet dich frei. Bis dahin gelten die normalen Preise.</p>
+  {% endif %}
+  <form method="post" action="/konto/mitgliedschaft">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label>Mitgliedsnummer oder Name in der Mitgliederliste<input name="hinweis_text" maxlength="500" required></label>
+    <div class="aktionen"><button>{{ "Angaben ersetzen" if inhalt.mitgliedschaft == "beantragt" else "Freischaltung beantragen" }}</button><a class="knopf leise" href="/konto">Zurück</a></div>
+  </form>
+{% endif %}
+</div>
+{% endblock %}

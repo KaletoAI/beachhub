@@ -250,7 +250,7 @@ def test_guthaben_beim_buchen_und_im_konto(angemeldet: TestClient, welt) -> None
 def test_rechnungskunde_sieht_hinweis_statt_formular(
     angemeldet: TestClient, welt, db: Session
 ) -> None:
-    speichere(db, f"konto:{KUNDE_ID}", {**konto(), "rechnungskunde": True})
+    speichere(db, f"konto:{KUNDE_ID}", {**konto(), "rechnungskunde": True, "online_buchen": False})
     seite = angemeldet.get("/buchen", params=TERMIN).text
     assert "Als Rechnungskunde" in seite and "<form" not in seite
 

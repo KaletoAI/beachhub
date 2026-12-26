@@ -21,6 +21,7 @@
 {% if not konto %}<p class="hinweis">Tippe auf eine freie Zeit, um zu buchen. <a href="/anmelden">Melde dich an</a>, um Preise zu sehen.</p>
 {% elif rechnungskunde %}<p class="flash warn">Als Rechnungskunde buchst du nicht online. Schreib uns deinen Wunschtermin{% if betreiber_email %} an <a href="mailto:{{ betreiber_email }}">{{ betreiber_email }}</a>{% endif %}.</p>
 {% else %}<p class="hinweis">Tippe auf eine freie Zeit, um zu buchen. Mehrere Stunden am Stück wählst du im nächsten Schritt.</p>{% endif %}
+{% if gutschein_verkauf %}<p class="hinweis">Spielzeit verschenken? <a href="/gutscheine#kaufen">Gutschein kaufen</a></p>{% endif %}
 {% for feld, liste in ansicht %}
 <section class="karte">
   <h2>{{ feld.name }}</h2>

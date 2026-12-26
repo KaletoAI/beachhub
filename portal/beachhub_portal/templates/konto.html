@@ -1,6 +1,7 @@
 {% extends "base.html" %}{% block title %}Konto{% endblock %}
 {% block content %}
 <h1>Dein Konto</h1>
+{% if meldung %}<div class="flash ok" role="status">{{ meldung }}</div>{% endif %}
 <div class="karte">
   <dl class="daten">
     <dt>Angemeldet als</dt><dd>{{ konto.email }}</dd>
@@ -10,6 +11,12 @@
     {% endif %}
   </dl>
   {% if inhalt and inhalt.guthaben %}<p class="hinweis">Guthaben wird bei deiner nächsten Buchung automatisch verrechnet.</p>{% endif %}
+  {% if inhalt %}
+  <div class="aktionen">
+    {% if inhalt.mitgliedschaft != "mitglied" %}<a class="knopf leise" href="/konto/mitgliedschaft">{{ "Antrag ansehen" if inhalt.mitgliedschaft == "beantragt" else "Als Mitglied freischalten" }}</a>{% endif %}
+    {% if inhalt.gutscheine or inhalt.gutschein_kaeufe or gutschein_verkauf %}<a class="knopf leise" href="/gutscheine">Gutscheine{% if inhalt.gutscheine %} ({{ inhalt.gutscheine|length }}){% endif %}</a>{% endif %}
+  </div>
+  {% endif %}
   {% if not inhalt %}<p class="hinweis">Dein Kundenkonto wird gerade eingerichtet.</p>{% endif %}
 </div>
 <form method="post" action="/konto/name" class="karte">

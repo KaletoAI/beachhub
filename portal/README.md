@@ -72,14 +72,14 @@ für beide Modelle und Steuerzeitpunkte sowie getrennte Käufer-/Einlöser-Beleg
 
 Der signierte Kontolesestand unterstützt eigenen Gutscheinbestand und offene Kaufwünsche ohne
 Code sowie eine ausdrücklich vom Hauptsystem gesetzte Kaufberechtigung. Alte Dokumente zeigen
-leere Listen und aktivieren keinen Verkauf. Verkaufs- und Codeeingabeoberfläche bleiben Stufe 2.
-Kauf- und Codebuchungswünsche werden bereits im Kanal verarbeitet; dafür gibt es derzeit keine
-Kundenformulare. Checkout-Links offener Käufe erhält ausschließlich der Käufer, nur bis zur
+leere Listen und aktivieren keinen Verkauf. Gekauft wird unter `/gutscheine`, eingelöst auf der
+Buchen-Seite (eigene Gutscheine zur Auswahl, fremde Codes im Textfeld). Den Ausgang eines Kaufs
+meldet das Hauptsystem über `gutschein_kauf_id` und `gutschein_kaeufe_beendet`. Checkout-Links offener Käufe erhält ausschließlich der Käufer, nur bis zur
 gespeicherten Frist. Eigener Bestand enthält aktuell einlösbare Gutscheine des Inhabers;
 Besitzwechsel aktualisieren auch den bisherigen Inhaber und Käufer.
 Die bestehende Stornoseite unterscheidet Gutscheinmodelle und Reservierungen: bestätigte Einheiten
 geben die Nutzung unter ursprünglicher Gültigkeit zurück, bestätigter Wertverbrauch wird Guthaben
 mit Gegenbeleg, Reservierungen stellen den ursprünglichen Bestand wieder her. Kauf-PDFs bleiben
 beim Käufer; der Bestand erweitert keine Rechnungsrechte.
-Der echte Zahlungsanbieter und ein IP-Limit für die künftige Codeeingabe bleiben mit der
-Verkaufsoberfläche offen. Die gegenwärtige Testzahlung ersetzt keine produktive Zahlungsanbindung.
+Buchungen mit Code sind auf 20 je Adresse und Viertelstunde begrenzt; Fehlversuche je Konto zählt
+das Hauptsystem. Die Testzahlung ersetzt keine produktive Zahlungsanbindung.

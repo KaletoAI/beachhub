@@ -8,11 +8,22 @@ bräuchte core- und shared-Typen zugleich, was die Trennung Hauptsystem/Portal (
 aufweichen würde.
 """
 
+from datetime import date
 from decimal import Decimal
 
-from beachhub_shared.lesestand import TarifeInhalt, TarifInfo
+from beachhub_shared.lesestand import KontoInhalt, TarifeInhalt, TarifInfo
 from beachhub_shared.slots import Slot
 from beachhub_shared.zeit import lokal
+
+
+def gruppe_am(t: TarifeInhalt | None, inhalt: KontoInhalt | None, tag: date) -> str | None:
+    """Kundengruppe am Tag des Termins, nicht am Tag der Buchung (A-KUND-6)."""
+    if inhalt is None:
+        return None
+    if t is None or t.gruppe_mitglied is None or t.gruppe_nichtmitglied is None:
+        return inhalt.kundengruppe  # Dokument eines älteren Hauptsystems
+    mitglied = inhalt.mitglied_bis is not None and tag <= inhalt.mitglied_bis
+    return t.gruppe_mitglied if mitglied else t.gruppe_nichtmitglied
 
 
 def _passt(t: TarifInfo, feld_id: str, slot: Slot, gruppe: str | None) -> bool:

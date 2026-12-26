@@ -149,6 +149,11 @@ class KontoGutscheinKauf(BaseModel):
     checkout_url: str | None = None
 
 
+class KontoGutscheinKaufErgebnis(BaseModel):
+    id: str
+    status: Literal["abgeschlossen", "abgebrochen"]
+
+
 class KontoInhalt(BaseModel):
     kunde_id: str
     # Gruppe am heutigen Tag. Für künftige Termine gilt die Gruppe an deren Tag (A-KUND-6):
@@ -168,4 +173,7 @@ class KontoInhalt(BaseModel):
     # Alt-Dokumente dürfen keinen Verkauf freischalten.
     gutscheine: list[KontoGutschein] = Field(default_factory=list)
     gutschein_kaeufe: list[KontoGutscheinKauf] = Field(default_factory=list)
+    # Käufe der letzten Tage, die bezahlt oder abgebrochen sind: So kann das Portal nach der
+    # Rückkehr von der Bezahlseite das Ergebnis nennen. Ältere Portale ignorieren das Feld.
+    gutschein_kaeufe_beendet: list[KontoGutscheinKaufErgebnis] = Field(default_factory=list)
     gutschein_kauf: bool = False

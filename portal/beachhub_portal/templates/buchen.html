@@ -29,6 +29,14 @@
     <label class="auswahl"><input type="radio" name="ende" value="{{ o.ende.isoformat() }}"{% if loop.first %} checked{% endif %}><span>bis {{ o.ende|uhrzeit }} Uhr</span>{% if o.preis is not none %}<span class="preis">{{ o.preis|euro }}</span>{% endif %}</label>
     {% endfor %}
     </fieldset>
+    <fieldset>
+      <legend>Gutschein einlösen (freiwillig)</legend>
+      {% for g in gutscheine %}
+      <label class="auswahl"><input type="checkbox" name="gutschein" value="{{ g.code }}"><span>{{ g.code }}<br><small>{% if g.modell == "wert" %}noch {{ g.restwert|euro }}{% else %}bis zu {{ g.minuten }} Minuten{% endif %}, gültig bis {{ g.gueltig_bis|datum }}</small></span></label>
+      {% endfor %}
+      <label>{{ "Anderer Code" if gutscheine else "Gutscheincode" }}<input name="codes" maxlength="1000" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH-JKLMN"></label>
+      <p class="hinweis">Mehrere Codes trennst du mit Kommas. Gutscheine werden zuerst verrechnet, einen Rest bezahlst du online. Ein Zeitgutschein ist auch bei einer kürzeren Buchung ganz verbraucht.</p>
+    </fieldset>
     {% if guthaben %}<p>Dein Guthaben von <strong>{{ guthaben|euro }}</strong> wird automatisch verrechnet. Nur den Rest bezahlst du online.</p>{% endif %}
     <p class="hinweis">Bis {{ storno_frist }} Stunden vor Beginn kannst du kostenfrei stornieren, danach bleibt der Betrag fällig. Bezahlt wird direkt online.</p>
     <div class="aktionen"><button>Zahlungspflichtig buchen</button><a class="knopf leise" href="/">Andere Zeit wählen</a></div>

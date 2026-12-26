@@ -36,6 +36,16 @@ DOPPELKLICK_FENSTER = timedelta(minutes=2)
 KONTO_ERNEUT_NACH = timedelta(minutes=10)
 
 
+def _kauf_ergebnis(db: Session, a: Anfrage) -> str | None:
+    """ "abgeschlossen"/"abgebrochen", sobald der Lesestand das Ende des Kaufs kennt."""
+    kauf_id = (a.antwort_json or {}).get("gutschein_kauf_id")
+    konto = db.get(Konto, a.konto_id) if a.konto_id else None
+    inhalt = lesestand.konto(db, konto.kunde_id) if konto else None
+    if inhalt is None or kauf_id is None:
+        return None
+    return next((k.status for k in inhalt.gutschein_kaeufe_beendet if k.id == kauf_id), None)
+
+
 def _gilt_noch(db: Session, a: Anfrage) -> bool:
     """Ob die Antwort auf eine eben beantwortete Anfrage den Wunsch noch abbildet. Nach einem
     technischen Fehler, während der Kontoeinrichtung oder wenn die Buchung inzwischen storniert
@@ -51,6 +61,9 @@ def _gilt_noch(db: Session, a: Anfrage) -> bool:
         )
         # Fehlt die Buchung noch, ist nur der Lesestand noch nicht angekommen.
         return buchung is None or buchung.status in ("reserviert", "bestaetigt")
+    if a.typ == "gutschein_kaufen":
+        # Ein zweiter gleicher Gutschein nach bezahltem oder abgebrochenem Kauf ist gewollt.
+        return _kauf_ergebnis(db, a) is None
     return True
 
 
@@ -316,6 +329,24 @@ GRUENDE: dict[str, str] = {
     "rechnungskunde": (
         "Als Rechnungskunde buchst du nicht online. Deine Termine legt der Betreiber für dich an."
     ),
+    "gutschein_ungueltig": (
+        "Dieser Gutscheincode ist ungültig oder schon verbraucht. Bitte prüfe die Schreibweise."
+    ),
+    "gutschein_abgelaufen": "Dieser Gutschein ist abgelaufen.",
+    "gutschein_nicht_passend": "Dieser Gutschein gilt nicht für dieses Feld oder diesen Termin.",
+    "gutschein_nur_mitglieder": (
+        "Diesen Gutschein können nur DJK-Mitglieder einlösen. Maßgeblich ist die Mitgliedschaft "
+        "am Tag des Termins."
+    ),
+    "zu_viele_gutscheine": (
+        "Für diese Buchungsdauer sind das zu viele Gutscheine. Wähle weniger Gutscheine oder "
+        "eine längere Zeit."
+    ),
+    "zu_viele_versuche": (
+        "Zu viele ungültige Gutscheincodes. Bitte versuche es in einer Stunde noch einmal oder "
+        "buche ohne Gutschein."
+    ),
+    "kein_angebot": "Dieser Gutschein wird gerade nicht angeboten.",
     "ungueltig": "Die Anfrage konnte nicht verarbeitet werden. Bitte versuche es erneut.",
 }
 # Unterzahlung (A-9): Die Zahlung ist eingegangen, deckt aber den offenen Betrag nicht; der
@@ -326,6 +357,12 @@ RECHNUNG_ABGERUFEN_TEXT = (
     "anfordern."
 )
 MELDUNGEN: dict[str, str] = {
+    "mitgliedschaft_beantragt": (
+        "Dein Antrag ist eingegangen. Der Betreiber prüft ihn und meldet sich per E-Mail."
+    ),
+    "gutschein_gekauft": (
+        "Dein Gutschein ist bezahlt. Den Code und die Rechnung bekommst du auch per E-Mail."
+    ),
     "bestaetigt": "Deine Buchung ist bestätigt.",
     "storniert_kostenfrei": "Deine Buchung ist storniert. Die Stornierung ist kostenfrei.",
     "storniert_kostenpflichtig": (
@@ -411,6 +448,10 @@ def _nach_zahlung(
     if kb is not None and kb.status == "reserviert" and kb.checkout_url is None:
         # Das Konto-Dokument führt den Zahlungslink nur, solange eine Zahlung offen ist.
         return Stand("abgelehnt", UNVOLLSTAENDIG_TEXT)
+    return _zahlung_offen(antwort, weiter, zurueck)
+
+
+def _zahlung_offen(antwort: dict[str, Any], weiter: bool, zurueck: bool) -> Stand:
     url = antwort.get("checkout_url")
     if not gueltige_checkout_url(url):
         return Stand("fehler", FEHLER_TEXT)
@@ -423,6 +464,25 @@ def _nach_zahlung(
         ziel=url if weiter else None,
         zahlung_url=url,
     )
+
+
+def _nach_kauf(
+    db: Session, a: Anfrage, antwort: dict[str, Any], weiter: bool, zurueck: bool
+) -> Stand:
+    ergebnis = _kauf_ergebnis(db, a)
+    if ergebnis == "abgeschlossen":
+        return Stand(
+            "fertig",
+            MELDUNGEN["gutschein_gekauft"],
+            ziel="/gutscheine?meldung=gutschein_gekauft",
+        )
+    if ergebnis == "abgebrochen":
+        return Stand(
+            "abgelehnt",
+            "Der Kauf wurde nicht abgeschlossen. Ist trotzdem Geld bei uns eingegangen, steht es "
+            "als Guthaben in deinem Konto.",
+        )
+    return _zahlung_offen(antwort, weiter, zurueck)
 
 
 def stand(
@@ -455,6 +515,14 @@ def stand(
         if status == "bestaetigt":
             return Stand("fertig", MELDUNGEN["bestaetigt"], ziel="/buchungen?meldung=bestaetigt")
         return _nach_zahlung(db, antwort, kunde_id, weiter, zurueck)
+    if a.typ == "gutschein_kaufen":
+        return _nach_kauf(db, a, antwort, weiter, zurueck)
+    if a.typ == "mitgliedschaft_beantragen":
+        return Stand(
+            "fertig",
+            MELDUNGEN["mitgliedschaft_beantragt"],
+            ziel="/konto?meldung=mitgliedschaft_beantragt",
+        )
     if a.typ == "buchung_stornieren":
         art = "storniert_kostenfrei" if antwort.get("kostenfrei") else "storniert_kostenpflichtig"
         if antwort.get("freie_absage") is not None:

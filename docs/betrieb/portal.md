@@ -163,8 +163,11 @@ von selbst (spätestens nach einer Stunde, sofort nach einem Neustart des Haupts
 ### Gutscheine und Stornotexte
 
 Gutscheinbestand und offene Kaufwünsche werden vom Hauptsystem signiert übermittelt; offene
-Käufe enthalten keinen Code. Ältere Lesestände aktivieren keinen Gutscheinverkauf. Die Verkaufs-
-und Codeeingabeoberfläche bleibt für Stufe 2 offen. Die vorhandene Stornobestätigung verspricht
+Käufe enthalten keinen Code. Ältere Lesestände aktivieren keinen Gutscheinverkauf. Der Verkauf
+erscheint im Portal, sobald im Hauptsystem ein Gutscheinpreis über 0 € (Modell `einheit`) bzw. eine
+Betragsliste (Modell `wert`) eingestellt ist. Den Mitgliedsantrag stellen Kunden unter
+Konto → „Als Mitglied freischalten“; der Betreiber bekommt eine Mail und entscheidet im Admin-UI
+unter Kunden → Mitgliedsanträge. Die vorhandene Stornobestätigung verspricht
 bei Gutscheindeckung kein pauschales Geldguthaben: Einheiten/Freicodes geben die Nutzung unter
 ursprünglicher Gültigkeit zurück, bestätigter Wertverbrauch wird Guthaben mit Korrekturbeleg.
 Eine Reservierungsabsage stellt dagegen ursprünglichen Gutscheinbestand und reserviertes

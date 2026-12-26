@@ -131,6 +131,8 @@ class Antwort(BaseModel):
     grund: str | None = None
     kunde_id: uuid.UUID | None = None
     buchung_id: uuid.UUID | None = None
+    # Kennung des Gutscheinkaufs (nie der Code), siehe KontoInhalt.gutschein_kaeufe_beendet.
+    gutschein_kauf_id: uuid.UUID | None = None
     preis: Decimal | None = None
     guthaben_verrechnet: Decimal | None = None
     gutschein_verrechnet: Decimal | None = None
