@@ -17,6 +17,7 @@ from beachhub_core.zahlung import Sitzung, ZahlungsFehler
 
 class FakeProvider:
     name = "fake"
+    mindestbetrag = Decimal("0.00")
 
     def __init__(self) -> None:
         if settings.app_env not in ("dev", "test"):
@@ -53,3 +54,6 @@ class FakeProvider:
 
     def status(self, provider_ref: str) -> tuple[str, Decimal]:
         return self._ergebnisse.get(provider_ref, ("offen", Decimal("0.00")))
+
+    def schliesse(self, provider_ref: str) -> None:
+        """Die Testseite kennt keine Sitzungen."""

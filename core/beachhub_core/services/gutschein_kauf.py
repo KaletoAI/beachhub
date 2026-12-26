@@ -124,6 +124,7 @@ def anfragen(
     return Ergebnis(
         kanal.Antwort(
             status="reserviert",
+            gutschein_kauf_id=g.id,
             preis=preis,
             guthaben_verrechnet=NULL,
             zu_zahlen=preis,

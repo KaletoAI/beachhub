@@ -1,7 +1,7 @@
 """Gutscheine über Portal-Briefkasten, HTTP-Zahlung und signierten Kontolesestand.
 
-Verkaufs- und Codeformulare folgen in Stufe 2. Bis dahin stellt der Test deren
-validierte Wünsche mit dem vorhandenen Portal-Anfragedienst in den Briefkasten.
+Die meisten Tests stellen validierte Wünsche mit dem Portal-Anfragedienst in den
+Briefkasten; der letzte geht den ganzen Weg über die Formulare des Portals.
 Fachliche Kauf-, Buchungs- und Stornodienste werden niemals direkt aufgerufen.
 """
 
@@ -20,10 +20,11 @@ from beachhub_core.models import (
     FeldRaster,
     Gutschein,
     GutscheinEinloesung,
+    Kunde,
     Rechnung,
     Tarif,
 )
-from beachhub_core.services import konfiguration
+from beachhub_core.services import konfiguration, mitgliedschaft
 from beachhub_core.services import lesestand as core_lesestand
 from beachhub_portal import uhr
 from beachhub_portal.config import settings as portal_settings
@@ -295,3 +296,52 @@ def test_geschenkter_wert_einloeserguthaben_und_fremde_belegrechte(
                 for m in mails["core"]
                 if m["an"] == "bert@example.org"
             )
+
+
+def test_mitgliedsantrag_kauf_und_einloesung_ueber_die_formulare(browser, hauptsystem, mails):
+    fid = _angebot(hauptsystem, "einheit", "beim_kauf")
+    with CoreSession() as db:
+        konfiguration.setze(db, "gutschein_preis_mitglied", Decimal("20.00"))
+        core_lesestand.markiere_geaendert(db, "tarife")
+        db.commit()
+    _, kid, csrf = _konto(browser, hauptsystem, mails, "anna@example.org", "Anna")
+    hauptsystem.verteilen()
+
+    def sende(pfad, **daten):
+        r = browser.post(pfad, data={"csrf_token": csrf, **daten}, follow_redirects=False)
+        assert r.status_code == 303 and r.headers["location"].startswith("/anfrage/")
+        assert hauptsystem.abholen() == 1
+        return r.headers["location"]
+
+    # Antrag stellen, der Betreiber schaltet frei.
+    antrag = sende("/konto/mitgliedschaft", hinweis_text="Nr. 4711")
+    assert "Dein Antrag ist eingegangen" in browser.get(antrag).text
+    assert "wird geprüft" in browser.get("/konto/mitgliedschaft").text
+    with CoreSession() as db:
+        k = db.get(Kunde, kid)
+        assert k.mitglied_antrag_hinweis == "Nr. 4711"
+        mitgliedschaft.freischalten(db, k, bis=date(2027, 4, 30), admin_user_id=None)
+        db.commit()
+    hauptsystem.verteilen()
+
+    # Zum Mitgliedspreis kaufen und auf der Testseite bezahlen.
+    assert "20,00 €" in browser.get("/gutscheine").text
+    kauf = sende("/gutscheine/kaufen")
+    zahlseite = browser.get(kauf, follow_redirects=False).headers["location"]
+    teile = urlsplit(zahlseite)
+    query = {k: v[0] for k, v in parse_qs(teile.query).items()}
+    assert Decimal(query["betrag"]) == Decimal("20.00")
+    r = browser.post(teile.path, data={"ergebnis": "bezahlt", **query})
+    assert "Wir prüfen deine Zahlung" in r.text
+    assert hauptsystem.abholen() == 1
+    assert "Dein Gutschein ist bezahlt" in browser.get(kauf).text
+    code = _bestand(kid).gutscheine[0].code
+
+    # Ein falscher Code lehnt ab, ohne den Termin zu belegen; der richtige bestätigt sofort.
+    termin = {"feld": str(fid), "beginn": BEGINN.isoformat()}
+    assert code in browser.get("/buchen", params=termin).text
+    falsch = sende("/buchen", **termin, ende=ENDE.isoformat(), codes="ABCD-EFGH-JKLMN")
+    assert "ungültig oder schon verbraucht" in browser.get(falsch).text
+    gut = sende("/buchen", **termin, ende=ENDE.isoformat(), gutschein=code)
+    assert "Deine Buchung ist bestätigt" in browser.get(gut).text
+    assert _bestand(kid).gutscheine == []

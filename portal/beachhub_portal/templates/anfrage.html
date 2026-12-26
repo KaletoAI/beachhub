@@ -17,6 +17,6 @@
   <p><a class="knopf{% if zurueck %} leise{% endif %}" href="{{ stand.zahlung_url }}">Zur Zahlung</a></p>{% endif %}
   {% if stand.zustand == "wartet" and rechnung %}<p id="warten-fertig" hidden><a class="knopf leise" href="/rechnungen">Zurück zu den Rechnungen</a></p>{% endif %}
   {% if stand.zustand == "abgerufen" %}<p><a class="knopf" href="/rechnungen">Zu meinen Rechnungen</a></p>{% endif %}
-  {% if stand.zustand in ("abgelehnt", "fehler") %}<div class="aktionen"><a class="knopf" href="{{ '/rechnungen' if rechnung else '/' }}">{{ "Zu den Rechnungen" if rechnung else "Freie Zeiten ansehen" }}</a>{% if not rechnung %}<a class="knopf leise" href="/buchungen">Meine Buchungen</a>{% endif %}</div>{% endif %}
+  {% if stand.zustand in ("abgelehnt", "fehler") %}<div class="aktionen">{% if erneut %}<a class="knopf" href="{{ erneut }}">Zurück zum Termin</a>{% elif rechnung %}<a class="knopf" href="/rechnungen">Zu den Rechnungen</a>{% elif typ == "gutschein_kaufen" %}<a class="knopf" href="/gutscheine">Zu den Gutscheinen</a>{% elif typ == "mitgliedschaft_beantragen" %}<a class="knopf" href="/konto/mitgliedschaft">Zurück zum Antrag</a>{% else %}<a class="knopf" href="/">Freie Zeiten ansehen</a>{% endif %}{% if typ in ("buchung_anfragen", "buchung_stornieren") %}<a class="knopf leise" href="/buchungen">Meine Buchungen</a>{% endif %}</div>{% endif %}
 </div>
 {% endblock %}

@@ -302,8 +302,39 @@ die interne `ca.crt` setzen.
 - Ist das Portal 30 Minuten nicht erreichbar, kommt eine Mail „Portal nicht erreichbar“, bei
   Rückkehr „Portal wieder erreichbar“.
 - Reservierungen ohne Zahlung verfallen nach `zahlungsfrist_minuten`; der Kunde bekommt eine Mail.
-- Bis zur Entscheidung über den Zahlungsanbieter (Ⓞ-13) gibt es nur die Testzahlung. Mit gesetzter
-  `PORTAL_URL` und `APP_ENV=production` startet das Hauptsystem deshalb bewusst nicht.
+- Mit gesetzter `PORTAL_URL` und `APP_ENV=production` startet das Hauptsystem nur mit einem echten
+  Zahlungsanbieter; die Testzahlung (`ZAHLUNG_PROVIDER=fake`) ist dort gesperrt.
+
+### Zahlungen über Stripe einrichten
+
+Die Anbindung ist gegen eine nachgebildete Stripe-Schnittstelle getestet. Vor dem Echtbetrieb daher
+einmal vollständig mit den Testschlüsseln eines Stripe-Kontos durchspielen: Buchung bezahlen,
+Bezahlung abbrechen, Frist verstreichen lassen, Gutschein kaufen.
+
+1. Im Stripe-Dashboard einen **eingeschränkten Schlüssel** anlegen, der nur Checkout-Sitzungen
+   schreiben darf.
+2. Dort einen **Webhook** auf `https://<Portal-Domain>/zahlung/rueckmeldung/stripe` anlegen, mit den
+   Ereignissen `checkout.session.completed`, `checkout.session.async_payment_succeeded` und
+   `checkout.session.expired`.
+3. In `core/.env` eintragen und das Hauptsystem neu starten:
+   `ZAHLUNG_PROVIDER=stripe`, `ZAHLUNG_STRIPE_API_KEY=…`, `ZAHLUNG_STRIPE_WEBHOOK_SECRET=…`
+   (das Signaturgeheimnis des Webhooks). Beide Werte gehören nur ins Hauptsystem, nie ins Portal.
+4. Im Dashboard die gewünschten Zahlungswege einschalten. Verfahren, bei denen das Geld erst Tage
+   später bestätigt wird (etwa SEPA-Lastschrift), abgeschaltet lassen: Die Reservierung verfällt
+   nach `zahlungsfrist_minuten`, die Zahlung würde nur noch Guthaben.
+
+Verhalten im Betrieb:
+
+- Stripe hält eine Bezahlseite mindestens 30 Minuten offen. Nach der Zahlungsfrist schließt das
+  Hauptsystem sie selbst; zahlt jemand trotzdem noch, wird der Betrag Guthaben und Sie bekommen
+  eine Mail.
+- Ist Stripe nicht erreichbar, wird nichts gebucht. Der Kunde sieht einen Hinweis, Sie bekommen die
+  Mail „Zahlungsanbieter gestört“.
+- Stripe nimmt erst Beträge ab 0,50 € an. Bliebe nach der Verrechnung von Guthaben weniger offen,
+  verrechnet das System entsprechend weniger Guthaben.
+- An Stripe gehen Betrag, Betreibername und eine Kennung, keine Kundendaten. Name und E-Mail gibt
+  der Kunde dort selbst ein; das Hauptsystem speichert sie nicht.
+- Erstattungen löst das System nie aus (A-ZAHL-6).
 
 ## 5b. Hallendienst anbinden
 
@@ -367,10 +398,10 @@ Einrichtung des Hallenrechners und von Home Assistant: `docs/betrieb/hallendiens
 
 ## 5c. Gutscheine und Freischaltcodes
 
-Stufe 1a-III ist im Hauptsystem und den Kanalverträgen implementiert. Der Verkauf und die
-Codeeingabe im Kundenportal folgen in Stufe 2; bis dahin gibt es dafür keine Kundenformulare.
-Die E2E-Prüfung verwendet den Fakeanbieter. Eine echte Zahlungsanbindung und die Anbindung
-an echte Hallenhardware stehen weiterhin aus.
+Kunden kaufen Gutscheine im Portal unter „Gutscheine“ und lösen Codes beim Buchen ein. Der Verkauf
+erscheint erst, wenn ein Gutscheinpreis über 0 € (Modell `einheit`) bzw. eine Betragsliste (Modell
+`wert`) eingestellt ist. Die E2E-Prüfung verwendet den Fakeanbieter; die Anbindung an echte
+Hallenhardware steht weiterhin aus.
 
 Die Schemaänderung liegt ausschließlich in Revision `0015`, direkt nach `0014`. Bei einem
 späteren Betreiberupgrade zuerst Backup und aktuelle Revisionskette prüfen und die regulären
@@ -439,7 +470,7 @@ Die Buchungsbestätigung zeigt Tarifwert, Gutscheindeckung und Geld-/Guthabenant
 Ein Mehrzweck-Einheitsgutschein über 26 € erzeugt bei Einlösung einen Beleg über 26 €,
 auch wenn er 30 € Tarifwert deckt. Ein Geldrest erhält eine eigene Rechnung.
 Der Kauf, signierte Gutscheinbestand und die manuelle Kaufgutscheinrückgabe sind implementiert;
-Verkaufs- und Codeeingabeoberfläche im Portal folgen in Stufe 2.
+Zusätzlich begrenzt das Portal Buchungen mit Code auf 20 je Adresse und Viertelstunde.
 Ein Kauf benötigt ein verknüpftes Portalkonto. Rechnungskunden dürfen kaufen, solange
 **Rechnungskunden dürfen Gutscheine kaufen** eingeschaltet ist; bezahlt wird ebenfalls online.
 Die Portalbindung wird nach der Kundensperre frisch gegen das anfragende Konto geprüft.

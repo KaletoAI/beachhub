@@ -8,7 +8,8 @@ from sqlalchemy.orm import Session
 from beachhub_portal import auth, uhr
 from beachhub_portal.database import get_db
 from beachhub_portal.models import Konto
-from beachhub_portal.services import lesestand, slots
+from beachhub_portal.services import gutscheine, lesestand, slots
+from beachhub_portal.services import tarife as tarif_dienst
 from beachhub_portal.templating import render
 
 router = APIRouter()
@@ -33,8 +34,8 @@ def belegung_seite(
     if datum not in tage:
         datum = tage[0]
     inhalt = lesestand.konto(db, konto.kunde_id) if konto else None
-    gruppe = inhalt.kundengruppe if inhalt else None
-    ansicht = slots.tagesansicht(b, lesestand.tarife(db), gruppe, datum, jetzt)
+    t = lesestand.tarife(db)
+    ansicht = slots.tagesansicht(b, t, tarif_dienst.gruppe_am(t, inhalt, datum), datum, jetzt)
     i = tage.index(datum)
     return render(
         request,
@@ -47,7 +48,9 @@ def belegung_seite(
         vortag=tage[i - 1] if i > 0 else None,
         folgetag=tage[i + 1] if i + 1 < len(tage) else None,
         ansicht=ansicht,
-        rechnungskunde=inhalt.rechnungskunde if inhalt else False,
+        # Ob ein Rechnungskunde online bucht, entscheidet das Hauptsystem (A-KUND-7).
+        rechnungskunde=inhalt is not None and not inhalt.online_buchen,
+        gutschein_verkauf=gutscheine.wird_verkauft(t, inhalt),
     )
 
 

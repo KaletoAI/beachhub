@@ -19,6 +19,7 @@ from beachhub_portal.routes import (
     belegung,
     buchen,
     buchungen,
+    gutscheine,
     kanal,
     konto,
     oeffentlich,
@@ -120,6 +121,7 @@ app.include_router(belegung.router, dependencies=csrf)
 app.include_router(buchen.router, dependencies=csrf)
 app.include_router(buchungen.router, dependencies=csrf)
 app.include_router(rechnungen.router, dependencies=csrf)
+app.include_router(gutscheine.router, dependencies=csrf)
 app.include_router(zahlung.briefkasten_router)
 app.include_router(zahlung.router, dependencies=csrf)
 app.include_router(zahlung.test_router)

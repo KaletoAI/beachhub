@@ -277,6 +277,7 @@ def baue_konto(db: Session, kunde: Kunde) -> schema.KontoInhalt:
         antrag_am=kunde.mitglied_antrag_am,
         gutscheine=_gutscheinbestand(db, kunde, heute),
         gutschein_kaeufe=_gutscheinkaeufe(db, kunde, jetzt),
+        gutschein_kaeufe_beendet=_beendete_kaeufe(db, kunde, jetzt),
         gutschein_kauf=_darf_gutschein_kaufen(db, kunde, heute),
     )
 
@@ -361,6 +362,29 @@ def _gutscheinkaeufe(db: Session, kunde: Kunde, jetzt: datetime) -> list[schema.
             )
         )
     return kaeufe
+
+
+def _beendete_kaeufe(
+    db: Session, kunde: Kunde, jetzt: datetime
+) -> list[schema.KontoGutscheinKaufErgebnis]:
+    if kunde.anonymisiert_am is not None or kunde.portal_konto_id is None:
+        return []
+    return [
+        schema.KontoGutscheinKaufErgebnis(
+            id=str(g.id),
+            status="abgebrochen" if g.status == Gutschein.ABGEBROCHEN else "abgeschlossen",
+        )
+        for g in db.scalars(
+            select(Gutschein)
+            .where(
+                Gutschein.art == "kauf",
+                Gutschein.kaeufer_kunde_id == kunde.id,
+                Gutschein.status != Gutschein.OFFEN,
+                Gutschein.ausgestellt_am >= jetzt - timedelta(days=7),
+            )
+            .order_by(Gutschein.ausgestellt_am, Gutschein.id)
+        )
+    ]
 
 
 def _darf_gutschein_kaufen(db: Session, kunde: Kunde, heute: date) -> bool:

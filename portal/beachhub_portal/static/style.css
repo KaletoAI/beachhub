@@ -107,6 +107,7 @@ form.inline { display:inline; margin:0; }
 button + .hinweis, .tuercode + .hinweis { margin-top:.7rem; }
 .tuercode { display:flex; flex-wrap:wrap; align-items:center; gap:.2rem 1rem; margin-top:.7rem; padding:.7rem .9rem; border-radius:var(--radius-klein); background:var(--akzent-hell); color:var(--akzent-text); }
 .pin { font:750 1.75rem/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing:.15em; }
+.gutscheincode { font:700 1.2rem/1.3 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing:.06em; overflow-wrap:anywhere; user-select:all; }
 .daten { display:grid; grid-template-columns:max-content 1fr; gap:.4rem 1.2rem; margin:0 0 1rem; }
 .daten dt { color:var(--gedaempft); }
 .daten dd { margin:0; font-weight:600; overflow-wrap:anywhere; }

@@ -7,8 +7,9 @@ Status: Stufe 1 (Hauptsystem) fertig; Stufe 1a-I (feste Kundengruppen mit Steuer
 Mitgliedschaft mit Antrag, Abgleich und Klärungsliste, Rechnungskunden) und 1a-II
 (Saisonrechnung, freie Abo-Absagen, Korrekturbelege, Guthabenliste) und 1a-III
 (Gutscheine und Freischaltcodes im Hauptsystem) umgesetzt; Portal-Kern mit signiertem
-Gutscheinbestand und Kanalverträgen implementiert. Mitgliedschaftsoberfläche, Gutscheinverkauf,
-Codeeingabe und echter Zahlungsanbieter folgen im weiteren Ausbau der Stufe 2.
+Gutscheinbestand und Kanalverträgen implementiert. Aus Stufe 2 sind Mitgliedsantrag,
+Gutscheinverkauf, Codeeingabe und die Stripe-Anbindung umgesetzt; Stripe ist bisher nur gegen eine
+nachgebildete Schnittstelle getestet. Offen ist die ausführliche Abo-Übersicht.
 Stufe 3 (Hallendienst) ist implementiert und
 gegen simuliertes Home Assistant getestet, die Anbindung an die echte Hallentechnik folgt, sobald
 der Hallenhersteller die Schnittstellen festlegt.

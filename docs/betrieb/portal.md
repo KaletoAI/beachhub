@@ -101,8 +101,8 @@ Mit `PORTAL_APP_ENV=production` verweigert das Portal den Start, solange Secret,
 öffentlicher Schlüssel, `COOKIE_SECURE`, `BASE_URL` (muss `https://` sein und darf nicht auf
 `localhost`/`127.0.0.1` zeigen), `SMTP_HOST` (ohne Mailserver kommt kein Anmeldecode an) oder die
 Testzahlung nicht stimmen. Das Hauptsystem verweigert den
-Start mit gesetzter `PORTAL_URL`, solange `ZAHLUNG_PROVIDER=fake` ist – der echte Anbieter (Stripe
-oder Mollie) folgt nach der Entscheidung Ⓞ-13.
+Start mit gesetzter `PORTAL_URL`, solange `ZAHLUNG_PROVIDER=fake` ist. Stripe einrichten:
+`docs/betrieb/hauptsystem.md`, Abschnitt 5a.
 
 Pflichtangaben und Rückmeldungen (`portal/.env`):
 
@@ -163,8 +163,11 @@ von selbst (spätestens nach einer Stunde, sofort nach einem Neustart des Haupts
 ### Gutscheine und Stornotexte
 
 Gutscheinbestand und offene Kaufwünsche werden vom Hauptsystem signiert übermittelt; offene
-Käufe enthalten keinen Code. Ältere Lesestände aktivieren keinen Gutscheinverkauf. Die Verkaufs-
-und Codeeingabeoberfläche bleibt für Stufe 2 offen. Die vorhandene Stornobestätigung verspricht
+Käufe enthalten keinen Code. Ältere Lesestände aktivieren keinen Gutscheinverkauf. Der Verkauf
+erscheint im Portal, sobald im Hauptsystem ein Gutscheinpreis über 0 € (Modell `einheit`) bzw. eine
+Betragsliste (Modell `wert`) eingestellt ist. Den Mitgliedsantrag stellen Kunden unter
+Konto → „Als Mitglied freischalten“; der Betreiber bekommt eine Mail und entscheidet im Admin-UI
+unter Kunden → Mitgliedsanträge. Die vorhandene Stornobestätigung verspricht
 bei Gutscheindeckung kein pauschales Geldguthaben: Einheiten/Freicodes geben die Nutzung unter
 ursprünglicher Gültigkeit zurück, bestätigter Wertverbrauch wird Guthaben mit Korrekturbeleg.
 Eine Reservierungsabsage stellt dagegen ursprünglichen Gutscheinbestand und reserviertes

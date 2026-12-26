@@ -134,8 +134,10 @@ erhalten. Käufer und Inhaber werden je Seite mit einer gemeinsamen Kundenabfrag
 Reaktivierung erhält verbrauchte Einlösungen und Restwerte; zurückgegebene Kaufgutscheine bleiben
 dauerhaft gesperrt. Kauf, atomare Einlösung, getrennte Buchungsbelege, Rückabwicklung und
 signierter Gutscheinbestand mit offenen Käufen sind im Hauptsystem-Kanal implementiert.
-Verkaufs- und Codeeingabeoberfläche sowie der echte Zahlungsanbieter folgen in Stufe 2;
-die E2E-Prüfung nutzt den verifizierten Fakeanbieter und zwei PostgreSQL-Testdatenbanken.
+Verkauf und Codeeingabe liegen im Portal. Zahlungsanbieter sind Klassen in
+`beachhub_core/zahlung/` (`stripe`, `fake`) oder externe Pakete mit der Entry-Point-Gruppe
+`beachhub.zahlung`; `ZAHLUNG_PROVIDER` wählt den aktiven. Die E2E-Prüfung nutzt den Fakeanbieter
+und zwei PostgreSQL-Testdatenbanken, die Stripe-Tests eine nachgebildete Schnittstelle.
 Für Betreiberabläufe siehe [Gutscheine im Betriebshandbuch](../docs/betrieb/hauptsystem.md#5c-gutscheine-und-freischaltcodes).
 Der Gutschein-Nachtjob läuft täglich um 00:20 Europe/Berlin; das Ablaufdatum gilt einschließlich.
 Die internen Dienste für Codes, Vorgangsvorbereitung und Fehlversuchslimit sind vorhanden:

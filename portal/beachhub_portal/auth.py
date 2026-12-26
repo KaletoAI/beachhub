@@ -45,7 +45,10 @@ _vor_csrf_signer = URLSafeTimedSerializer(settings.secret_key, salt="vor-csrf")
 ZIEL_COOKIE = "bp_ziel"
 _ziel_signer = URLSafeTimedSerializer(settings.secret_key, salt="ziel")
 # Nur eigene Seiten, nie eine fremde Adresse.
-_ZIEL = re.compile(r"/(buchen|buchungen|rechnungen|konto)(\?[A-Za-z0-9_.~%=&:+-]{0,400})?")
+_ZIEL = re.compile(
+    r"/(buchen|buchungen|rechnungen|gutscheine|konto|konto/mitgliedschaft)"
+    r"(\?[A-Za-z0-9_.~%=&:+-]{0,400})?"
+)
 
 
 def normalisiere_email(email: str) -> str:

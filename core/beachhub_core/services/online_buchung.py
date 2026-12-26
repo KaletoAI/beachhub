@@ -157,7 +157,17 @@ def anfragen(
         return ablehnen("belegt")
 
     db.refresh(kunde)
-    verrechnet = max(NULL, min(kunde.guthaben, b.preis - deckung.betrag))
+    offen = b.preis - deckung.betrag
+    verrechnet = max(NULL, min(kunde.guthaben, offen))
+    if verrechnet < offen:
+        # Einen Rest unter dem Mindestbetrag nimmt der Anbieter nicht an: weniger verrechnen.
+        fehlt = zahlung.anbieter().mindestbetrag - (offen - verrechnet)
+        if fehlt > NULL:
+            if verrechnet < fehlt:
+                raise zahlung.ZahlungNichtMoeglich(
+                    f"Rest von {offen} € unter dem Mindestbetrag", grund="betrag_zu_klein"
+                )
+            verrechnet -= fehlt
     if verrechnet > NULL:
         guthaben.buche(
             db,
@@ -168,7 +178,7 @@ def anfragen(
             notiz="Verrechnung mit Portal-Buchung",
             quelle="portal",
         )
-    rest = b.preis - deckung.betrag - verrechnet
+    rest = offen - verrechnet
     if rest == NULL:
         if deckung.einloesungen and deckung.betrag == b.preis:
             b.zahlungsart = "gutschein"
@@ -285,14 +295,15 @@ def zahlung_eingegangen(db: Session, n: kanal.ZahlungEingegangen) -> Ergebnis:
             gutschein_kauf._brich_ab(db, kontext.gutscheine[aktuell_kauf], quelle="portal")
         return ok()
 
-    z.rohdaten_json = {"provider": n.provider, "rohdaten": n.rohdaten[:4000]}
+    # Nicht die Meldung selbst: Sie enthält bei echten Anbietern Name und E-Mail des Zahlenden.
+    z.rohdaten_json = {"provider": n.provider, "betrag": str(betrag)}
     kauf_ergebnis = gutschein_kauf.zahlung_eingegangen(db, z, betrag, sperrkontext=kontext)
     if kauf_ergebnis is not None:
         return kauf_ergebnis
 
     z.status = Zahlung.BEZAHLT
     z.empfangen_am = utcnow()
-    z.rohdaten_json = {"provider": n.provider, "rohdaten": n.rohdaten[:4000]}
+    z.rohdaten_json = {"provider": n.provider, "betrag": str(betrag)}
     b = (
         db.scalar(
             select(Buchung)

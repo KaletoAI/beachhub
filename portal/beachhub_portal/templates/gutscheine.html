@@ -1,0 +1,63 @@
+{% extends "base.html" %}{% block title %}Gutscheine{% endblock %}
+{% block content %}
+<h1>Gutscheine</h1>
+{% if meldung %}<div class="flash ok" role="status">{{ meldung }}</div>{% endif %}
+{% if not inhalt %}
+<div class="karte"><p>Dein Konto wird gerade eingerichtet. Versuche es in wenigen Augenblicken noch einmal.</p></div>
+{% else %}
+{% if offene %}
+<section class="karte">
+  <h2>Noch nicht bezahlt</h2>
+  <ul class="liste">
+    {% for k in offene %}
+    <li><div class="kopf"><strong>Gutschein</strong><span class="betrag">{{ k.preis|euro }}</span></div>
+      <div class="aktionen"><a class="knopf" href="{{ k.checkout_url }}">Jetzt bezahlen (bis {{ k.reserviert_bis|uhrzeit }} Uhr)</a></div></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+<section class="karte">
+  <h2>Deine Gutscheine</h2>
+  {% if inhalt.gutscheine %}
+  <ul class="liste">
+    {% for g in inhalt.gutscheine %}
+    <li>
+      <div class="kopf"><strong>{% if g.modell == "wert" %}{{ g.restwert|euro }} Guthaben auf dem Gutschein{% else %}Ein Feld für bis zu {{ g.minuten }} Minuten{% endif %}</strong><span>gültig bis {{ g.gueltig_bis|datum }}</span></div>
+      <div class="tuercode"><span>Code:</span> <span class="gutscheincode">{{ g.code }}</span></div>
+      <p class="hinweis">{{ "Freischaltcode" if g.art == "frei" else g.gruppenhinweis }}{% if g.verbleibende_einloesungen and g.verbleibende_einloesungen > 1 %} · noch {{ g.verbleibende_einloesungen }}-mal einlösbar{% endif %}</p>
+    </li>
+    {% endfor %}
+  </ul>
+  {% if not inhalt.online_buchen %}<p class="hinweis">Du buchst nicht online und kannst Gutscheine deshalb nur verschenken: Gib den Code einfach weiter.</p>
+  {% else %}<p class="hinweis">Gutscheine wählst du beim Buchen aus. Zum Verschenken gibst du einfach den Code weiter.</p>{% endif %}
+  {% else %}
+  <p>Du hast gerade keine Gutscheine. Einen geschenkten Code gibst du direkt beim Buchen ein.</p>
+  {% endif %}
+  {% if inhalt.online_buchen %}<p><a class="knopf leise" href="/">Freie Zeiten ansehen</a></p>{% endif %}
+</section>
+{% if angebot %}
+<section class="karte" id="kaufen">
+  <h2>Gutschein kaufen</h2>
+  <form method="post" action="/gutscheine/kaufen">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {% if angebot.modell == "wert" %}
+    <fieldset>
+      <legend>Welcher Betrag?</legend>
+      {% for b in angebot.betraege %}
+      <label class="auswahl"><input type="radio" name="betrag" value="{{ b }}" required{% if loop.first %} checked{% endif %}><span>{{ b|euro }}</span></label>
+      {% endfor %}
+    </fieldset>
+    <p>Ein Rest bleibt auf dem Gutschein und lässt sich später einlösen.</p>
+    {% else %}
+    <dl class="daten"><dt>Gilt für</dt><dd>ein Feld, bis zu {{ angebot.minuten }} Minuten</dd><dt>Preis</dt><dd>{{ preis|euro }}</dd></dl>
+    <p>Du kannst ihn an jedem Tag und zu jeder Uhrzeit einlösen, egal was der Termin kostet. Eine kürzere Buchung verbraucht ihn ganz.</p>
+    {% endif %}
+    {% if angebot.nur_mitglieder and inhalt.mitgliedschaft == "mitglied" %}<p class="flash warn">Du kaufst als Mitglied. Diesen Gutschein können nur DJK-Mitglieder einlösen.</p>{% endif %}
+    <label>E-Mail des Beschenkten (freiwillig)<input type="email" name="empfaenger_email" maxlength="200" autocomplete="off"></label>
+    <p class="hinweis">Nach der Zahlung bekommst du den Code und die Rechnung per E-Mail. Gibst du eine zweite Adresse an, geht der Code auch dorthin. Der Gutschein gilt {{ angebot.gueltig_tage }} Tage ab Kauf.{% if inhalt.guthaben %} Guthaben wird beim Gutscheinkauf nicht verrechnet.{% endif %}</p>
+    <div class="aktionen"><button>Zahlungspflichtig kaufen</button></div>
+  </form>
+</section>
+{% endif %}
+{% endif %}
+{% endblock %}
