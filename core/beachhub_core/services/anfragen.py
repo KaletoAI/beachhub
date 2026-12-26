@@ -15,6 +15,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from beachhub_core import zahlung
 from beachhub_core.config import settings
 from beachhub_core.models import AnfrageVerarbeitet, Kunde, Rechnung
 from beachhub_core.services import (
@@ -257,6 +258,12 @@ def bearbeite(db: Session, anfrage: kanal.Anfrage) -> tuple[kanal.Antwort, list[
     andere Session dieselbe anfrage_id zuerst (Wettlauf zweier Zustellungen), kollidiert unser
     eigener Commit am Primärschlüssel von anfrage_verarbeitet; dann gilt die zuerst gespeicherte
     Antwort."""
+    fehler = kanal.Antwort(status="fehler")
+    betreff = "Portal-Anfrage fehlgeschlagen"
+    text = (
+        f"Die Portal-Anfrage {anfrage.anfrage_id} vom Typ {anfrage.typ} konnte nicht "
+        "verarbeitet werden. Der Kunde sieht eine Fehlermeldung. Details im Log des Hauptsystems."
+    )
     for versuch in range(3):
         ergebnis = _bereits_verarbeitet(db, anfrage)
         if ergebnis is not None:
@@ -281,12 +288,21 @@ def bearbeite(db: Session, anfrage: kanal.Anfrage) -> tuple[kanal.Antwort, list[
             if ergebnis is not None:
                 return ergebnis
             logger.exception("Anfrage %s (%s) fehlgeschlagen", anfrage.anfrage_id, anfrage.typ)
+        except zahlung.ZahlungNichtMoeglich as e:
+            # Buchung, Gutschein und Guthaben sind zurückgerollt; der Kunde erfährt den Grund.
+            db.rollback()
+            logger.error("Anfrage %s (%s): %s", anfrage.anfrage_id, anfrage.typ, e)
+            fehler = kanal.Antwort(status="abgelehnt", grund=e.grund)
+            betreff = "Zahlungsanbieter gestört"
+            text = (
+                f"Für die Portal-Anfrage {anfrage.anfrage_id} ({anfrage.typ}) kam keine "
+                f"Bezahlseite zustande. Der Kunde sieht einen Hinweis.\n\n{e}"
+            )
         except Exception:
             db.rollback()
             logger.exception("Anfrage %s (%s) fehlgeschlagen", anfrage.anfrage_id, anfrage.typ)
         break
 
-    fehler = kanal.Antwort(status="fehler")
     try:
         _speichere(db, anfrage, fehler)
         db.commit()
@@ -304,8 +320,6 @@ def bearbeite(db: Session, anfrage: kanal.Anfrage) -> tuple[kanal.Antwort, list[
             anfrage.typ,
         )
         raise
-    text = (
-        f"Die Portal-Anfrage {anfrage.anfrage_id} vom Typ {anfrage.typ} konnte nicht "
-        "verarbeitet werden. Der Kunde sieht eine Fehlermeldung. Details im Log des Hauptsystems."
-    )
-    return fehler, [alarm("Portal-Anfrage fehlgeschlagen", text)]
+    if fehler.grund == "betrag_zu_klein":
+        return fehler, []  # Kein Betriebsfehler.
+    return fehler, [alarm(betreff, text)]

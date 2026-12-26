@@ -297,3 +297,15 @@ def test_alle_ablehnungsgruende_haben_einen_text() -> None:
         "kein_angebot",
     ):
         assert grund in anfragen.GRUENDE
+
+
+def test_zurueck_von_der_bezahlseite_fuehrt_zum_zahlungslink(
+    angemeldet: TestClient, db: Session
+) -> None:
+    _stand(db)
+    _post(angemeldet, "/gutscheine/kaufen")
+    for aid, ziel in ((_letzte(db).id, "/gutscheine"), (uuid.uuid4(), "/buchungen")):
+        r = angemeldet.get(
+            "/zahlung/zurueck", params={"anfrage": str(aid), "abbruch": "1"}, follow_redirects=False
+        )
+        assert r.headers["location"] == ziel

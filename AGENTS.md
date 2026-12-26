@@ -116,8 +116,8 @@ Die vollständige Kundenmenge wird vor Zahlungen, Gutscheinen und weiteren Schre
 UUID-sortiert vorbereitet; nach Besitz-/Kontowechsel vollständig zurückrollen und neu vorbereiten.
 Tarifdeckung und Buchung verwenden denselben Slotpreisstand. PDF-/Mailnachläufe erfolgen nach
 Commit und isolieren einzelne Fehler, ohne automatische SMTP-Wiederholung zu versprechen.
-Verkaufs- und Codeeingabeoberfläche einschließlich IP-Limit folgen in Stufe 2.
-Der echte Zahlungsanbieter und die echte Hallentechnik sind noch anzubinden; E2E nutzt den
+Verkaufs- und Codeeingabeoberfläche einschließlich IP-Limit sind seit dem 26.12.2026 umgesetzt.
+Die echte Hallentechnik ist noch anzubinden; E2E nutzt den
 Fakeanbieter, Hallentests Simulatoren. Der aktuelle Plan vom 05.10.2026 ersetzt den historischen
 Gutscheinplan vom 03.10.2026. Stand bei Folgeaufgaben erneut anhand von Code und Dokumentation prüfen.
 
@@ -143,3 +143,15 @@ Statuswerte und Ereignisse zeigt das Admin-UI über die Filter `bezeichnung` und
 Türöffner bei jedem Verbindungsaufbau zu Home Assistant aus, wenn kein Impuls läuft.
 Offen ist die Entscheidung, ob Klardaten in Audit und `empfaenger_email` nach dem
 Anonymisieren eines Kunden erhalten bleiben.
+
+## Stufe 2 im Portal am 26.12.2026
+
+Mitgliedsantrag (`/konto/mitgliedschaft`), Gutscheinkauf (`/gutscheine`) und Codeeingabe auf der
+Buchen-Seite sind umgesetzt, ohne neue Alembic-Revision. Das Portal zeigt Preise nach der
+Kundengruppe am Tag des Termins (A-KUND-6) und richtet sich bei Rechnungskunden nach
+`online_buchen`. Portal vor Hauptsystem aktualisieren. Stripe Checkout ist als Anbieter
+`stripe` umgesetzt (`ZAHLUNG_PROVIDER`, `ZAHLUNG_STRIPE_*`), bisher nur gegen eine nachgebildete
+Schnittstelle getestet. Kommt keine Bezahlseite zustande, rollt `anfragen.bearbeite` alles zurück
+und lehnt mit `zahlung_gestoert` ab. Nach Ablauf der Zahlungsfrist schließen die Jobs die
+Bezahlseite erst nach dem Commit. Mollie ist nicht umgesetzt.
+Offen: ausführliche Abo-Übersicht, PR #1 und die Datenschutzfrage aus dem Gesamtreview.

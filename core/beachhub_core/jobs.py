@@ -3,11 +3,12 @@ import logging
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
 from apscheduler.triggers.interval import IntervalTrigger
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from beachhub_core import clock
+from beachhub_core import clock, zahlung
 from beachhub_core.database import SessionLocal
-from beachhub_core.models import Kunde
+from beachhub_core.models import Gutschein, Kunde, Zahlung
 from beachhub_core.services import (
     benachrichtigung,
     guthaben,
@@ -29,6 +30,17 @@ def verfall_ausfuehren(db: Session) -> int:
     verfallen = gutschein_sperren.fuehre_transaktion_aus(
         db, lambda: online_buchung.verfalle_abgelaufene(db)
     )
+    if verfallen:
+        zahlung.schliesse_sitzungen(
+            db.execute(
+                select(Zahlung.provider, Zahlung.provider_ref).where(
+                    Zahlung.buchung_id.in_([b.id for b in verfallen]),
+                    Zahlung.status == Zahlung.OFFEN,
+                )
+            )
+            .tuples()
+            .all()
+        )
     for b in verfallen:
         benachrichtigung.zahlungsfrist_abgelaufen(db, b)
     return len(verfallen)
@@ -40,9 +52,25 @@ def gutschein_verfall_ausfuehren(db: Session) -> int:
 
 def gutschein_kaufabbruch_ausfuehren(db: Session) -> int:
     """Eigene Transaktion: keine neuen Kaufkunden nach Buchungs-/Belegsperren entdecken."""
-    return gutschein_sperren.fuehre_transaktion_aus(
+    offen = db.scalars(
+        select(Zahlung.id)
+        .join(Gutschein, Gutschein.zahlung_id == Zahlung.id)
+        .where(Gutschein.status == Gutschein.OFFEN)
+    ).all()
+    anzahl = gutschein_sperren.fuehre_transaktion_aus(
         db, lambda: gutschein_kauf.brich_abgelaufene_ab(db)
     )
+    if anzahl:
+        zahlung.schliesse_sitzungen(
+            db.execute(
+                select(Zahlung.provider, Zahlung.provider_ref).where(
+                    Zahlung.id.in_(offen), Zahlung.status == Zahlung.ABGEBROCHEN
+                )
+            )
+            .tuples()
+            .all()
+        )
+    return anzahl
 
 
 def _job_gutschein_kaufabbruch() -> None:

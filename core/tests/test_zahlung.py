@@ -93,6 +93,8 @@ def test_produktionsfehler_ohne_oeffentliche_url() -> None:
         portal_oeffentliche_url="",
         kanal_token="tok",
         zahlung_provider="stripe",
+        zahlung_stripe_api_key="rk_test_x",
+        zahlung_stripe_webhook_secret="whsec_x",
         portal_client_cert="/data/zertifikate/portal-kanal.crt",
         portal_client_key="/data/zertifikate/portal-kanal.key",
         portal_ca="/data/zertifikate/ca.crt",
@@ -109,6 +111,8 @@ def test_produktionsfehler_ohne_mtls_zertifikate() -> None:
         portal_oeffentliche_url="https://p.example",
         kanal_token="tok",
         zahlung_provider="stripe",
+        zahlung_stripe_api_key="rk_test_x",
+        zahlung_stripe_webhook_secret="whsec_x",
         portal_client_cert="",
         portal_client_key="",
         portal_ca="",
@@ -128,8 +132,17 @@ def test_produktionsfehler_portal_ca_ist_optional() -> None:
         portal_oeffentliche_url="https://p.example",
         kanal_token="tok",
         zahlung_provider="stripe",
+        zahlung_stripe_api_key="rk_test_x",
+        zahlung_stripe_webhook_secret="whsec_x",
         portal_client_cert="/data/zertifikate/portal-kanal.crt",
         portal_client_key="/data/zertifikate/portal-kanal.key",
         portal_ca="",
     )
     assert s.produktionsfehler == []
+
+
+def test_produktionsfehler_ohne_stripe_zugang() -> None:
+    s = Settings(portal_url="https://p:8443", zahlung_provider="stripe")
+    assert {"ZAHLUNG_STRIPE_API_KEY fehlt", "ZAHLUNG_STRIPE_WEBHOOK_SECRET fehlt"} <= set(
+        s.produktionsfehler
+    )

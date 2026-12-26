@@ -346,6 +346,14 @@ GRUENDE: dict[str, str] = {
         "Zu viele ungültige Gutscheincodes. Bitte versuche es in einer Stunde noch einmal oder "
         "buche ohne Gutschein."
     ),
+    "betrag_zu_klein": (
+        "Der offene Rest ist zu klein für eine Online-Zahlung. Wähle eine andere Dauer oder buche "
+        "ohne Gutschein."
+    ),
+    "zahlung_gestoert": (
+        "Die Online-Zahlung ist gerade gestört. Es wurde nichts gebucht und nichts abgebucht. "
+        "Bitte versuche es in ein paar Minuten noch einmal."
+    ),
     "kein_angebot": "Dieser Gutschein wird gerade nicht angeboten.",
     "ungueltig": "Die Anfrage konnte nicht verarbeitet werden. Bitte versuche es erneut.",
 }

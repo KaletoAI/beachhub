@@ -14,7 +14,7 @@ from starlette.concurrency import run_in_threadpool
 from beachhub_portal import auth
 from beachhub_portal.config import settings
 from beachhub_portal.database import SessionLocal, get_db
-from beachhub_portal.models import Konto
+from beachhub_portal.models import Anfrage, Konto
 from beachhub_portal.services import briefkasten
 from beachhub_portal.templating import render
 
@@ -89,11 +89,18 @@ def _sicheres_ziel(zurueck: str) -> str:
 
 
 @router.get("/zahlung/zurueck")
-def zurueck(anfrage: str = "") -> RedirectResponse:
+def zurueck(
+    anfrage: str = "", abbruch: str = "", db: Session = Depends(get_db)
+) -> RedirectResponse:
     try:
         aid = uuid.UUID(anfrage)
     except ValueError:
         return RedirectResponse("/buchungen", status_code=303)
+    if abbruch:
+        # Auf der Bezahlseite „Zurück“ gewählt: Der Zahlungslink steht dort bis zur Frist bereit.
+        a = db.get(Anfrage, aid)
+        kauf = a is not None and a.typ == "gutschein_kaufen"
+        return RedirectResponse("/gutscheine" if kauf else "/buchungen", status_code=303)
     return RedirectResponse(f"/anfrage/{aid}?zurueck=1", status_code=303)
 
 
